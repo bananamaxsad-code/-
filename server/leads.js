@@ -53,7 +53,7 @@ function message(lead) {
     .join('\n')
 }
 // Без настройки SMTP входящие сохраняются вне корня сайта. Статика не обслуживает этот каталог.
-export function createLeads(env = process.env) {
+export function createLeads(env = process.env, { requireSmtp = false } = {}) {
   const directory = env.LEADS_DIR || join(homedir(), '.specnit', 'inbox')
   const mailer =
     env.SMTP_HOST &&
@@ -76,6 +76,7 @@ export function createLeads(env = process.env) {
     if (++entry.count > 15) return res.sendStatus(429)
     const result = schema.safeParse(req.body)
     if (!result.success || Object.keys(errorsFor(result.data)).length) return res.sendStatus(400)
+    if (requireSmtp && (!mailer || !env.SMTP_USER || !env.SMTP_PASS)) return res.sendStatus(503)
     const lead = formatLead(result.data)
     try {
       if (mailer) {
