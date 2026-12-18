@@ -56,8 +56,8 @@ function simpleThread(canvas) {
   function inks(page, regions, tracking = false) {
     const base = ctx.createLinearGradient(0, 0, 0, height)
     const highlight = ctx.createLinearGradient(0, 0, 0, height)
-    const lightBase = 'rgba(24,24,24,' + (tracking ? 0.36 : page * 0.32) + ')'
-    const lightHighlight = 'rgba(120,120,125,' + (tracking ? 0.24 : page * 0.22) + ')'
+    const lightBase = 'rgba(24,24,24,' + (tracking ? 0.43 : page * 0.32) + ')'
+    const lightHighlight = 'rgba(120,120,125,' + (tracking ? 0.28 : page * 0.22) + ')'
     let end = 0
     if (!regions) {
       base.addColorStop(0, '#28282b')
@@ -88,9 +88,10 @@ function simpleThread(canvas) {
     const palette = inks(page, regions)
     ctx.clearRect(0, 0, width, height)
     ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
     for (const [index, { rest, edge, thickness }] of strands.entries()) {
-      const stroke = thickness * (1 - 0.32 * page)
       const following = !index && trail
+      const stroke = thickness * (following ? 1.3 : 1) * (1 - 0.32 * page)
       if (!following) {
         for (let i = 0; i <= segments; i++) {
           const [rx, ry] = rest[i]

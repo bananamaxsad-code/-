@@ -7,7 +7,7 @@ import express from 'express'
 import { siteConfig as site } from '../src/data/siteConfig.js'
 import { calculate, getProduct, makeCsv, summary } from '../src/domain.js'
 import { createLeads } from '../server/leads.js'
-import { createPointerTrail } from '../src/threadMotion.js'
+import { advanceThreadTip, createPointerTrail } from '../src/threadMotion.js'
 
 test('Уникальные артикулы, прайс и доступность файлов', async () => {
   const { products, catalog, masks, documents } = site
@@ -30,24 +30,35 @@ test('Уникальные артикулы, прайс и доступност�
     if (url.startsWith('/')) await access('public' + url)
   }
 })
-test('Нить повторяет путь курсора, скругляет угол и обрезает хвост по длине', () => {
+test('Нить тянется от верхней точки, скругляет углы и хранит недавний путь', () => {
   const trail = createPointerTrail()
   const length = 160
+  const anchor = { x: 45, y: -80 }
   trail.add(0, 0, length)
-  assert.equal(trail.sample(length), null)
+  assert.deepEqual([...trail.sample(length, anchor).slice(0, 2)], [45, -80])
   trail.add(100, 0, length)
   trail.add(100, 100, length)
   trail.add(100, 105, length)
 
-  const samples = trail.sample(length)
-  assert.deepEqual([...samples.slice(0, 2)], [45, 0])
-  assert.deepEqual([...samples.slice(-2)], [100, 105])
-  assert.ok(samples.some((x, i) => i % 2 === 0 && x > 60 && x < 100 && samples[i + 1] > 0))
-  const resting = samples.slice()
-  assert.deepEqual(trail.sample(length), resting)
+  const resting = trail.sample(length, anchor).slice()
+  assert.deepEqual([...resting.slice(0, 2)], [45, -80])
+  assert.deepEqual([...resting.slice(-2)], [100, 105])
+  assert.ok(resting.some((x, i) => i % 2 === 0 && x > 60 && x < 100 && resting[i + 1] > 0))
+  assert.ok(resting.every((x, i) => i % 2 !== 0 || x >= 45))
+  const bent = trail.sample(length, anchor, { x: 100, y: 95 })
+  assert.deepEqual(bent.slice(0, 30), resting.slice(0, 30))
+  assert.deepEqual([...bent.slice(-2)], [100, 95])
 
   trail.clear()
-  assert.equal(trail.sample(length), null)
+  assert.equal(trail.sample(length, anchor), null)
+})
+test('Свободный конец догоняет курсор с ограниченным отставанием и успокаивается', () => {
+  const target = { x: 200, y: 180 }
+  let head = advanceThreadTip({ x: 0, y: 0, vx: 0, vy: 0 }, target, 1 / 60)
+  const lag = Math.hypot(head.x - target.x, head.y - target.y)
+  assert.ok(lag > 0 && lag < 54)
+  for (let i = 0; i < 45; i++) head = advanceThreadTip(head, target, 1 / 60)
+  assert.deepEqual(head, { ...target, vx: 0, vy: 0 })
 })
 test('Расчёт объёма округляет упаковки вверх и меняет скидку на пороге', () => {
   const order = { ...site.calculator.defaults, quantity: 10000 }

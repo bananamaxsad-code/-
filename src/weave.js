@@ -19,7 +19,7 @@ import { edgePath, heroPaths, trailSegments } from './threadMotion'
 // касательной, чтобы нить не сплющивалась даже при резком изгибе.
 const vertexShader = `
 uniform sampler2D line;
-uniform float radius;
+uniform float radius, tracking;
 varying vec2 textile;
 varying vec3 side;
 varying vec2 screenPoint;
@@ -38,8 +38,11 @@ void main() {
   side = across*sin(angle)+cross(across,axis)*cos(angle);
   textile = vec2(center.w/radius,angle);
   float twist = textile.x*1.62+angle*3.;
-  float relief = .96+.079*cos(twist)-.021*cos(2.*twist);
-  vec3 p = center.xyz + radius*relief*side;
+  float relief = .96+.098*cos(twist)-.025*cos(2.*twist);
+  float remaining = texelFetch(line,ivec2(last,0),0).w - center.w;
+  float roundness = 1.-clamp(remaining/radius,0.,1.);
+  float cap = sqrt(max(.01,1.-roundness*roundness));
+  vec3 p = center.xyz + radius*relief*mix(1.,cap,tracking)*side;
   screenPoint=p.xy;
   gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`
@@ -67,18 +70,20 @@ void main() {
   float fibers=around+.54*along+.08*sin(helix)+.013*sin(6.*along+around*9.);
   float fluff=hash(floor(vec2(along*16.,fibers*53.)));
   float rib=.5+.5*sin(31.*fibers+.57*sin(16.*fibers));
-  float grain=mix(1.,rib,.24*(1.-smoothstep(2.,5.,fwidth(31.*fibers))));
+  float ply=.5+.5*cos(11.*fibers+.32*sin(helix));
+  float grain=mix(1.,rib,.34*(1.-smoothstep(2.,5.,fwidth(31.*fibers))));
+  grain*=mix(.88,1.08,ply);
   vec3 N=normalize(vec3(side.xy,abs(side.z)) + vec3(.14,-.26,.08)*sin(helix)+.115*(fluff-.5));
   vec3 key=normalize(vec3(-.28,-.83,.57));
   float diffuse=max(0.,dot(N,key));
   float silk=pow(max(0.,dot(N,normalize(vec3(.27,-.58,.8)))),14.);
   float edge=pow(1.-abs(N.z),2.)*(.43+.57*diffuse);
-  float light=(.067+.22*diffuse+.21*silk+.55*edge)*(1.-.68*seam)*grain*(.72+fluff*.6);
+  float light=(.072+.25*diffuse+.24*silk+.55*edge)*(1.-.72*seam)*grain*(.72+fluff*.6);
   vec3 charcoal=vec3(.04+light*.31);
   vec3 lit=vec3(.012)+light*vec3(.94,.968,1.);
   float margin=min(screenPoint.x,width-screenPoint.x);
   float alpha=mix(.92,.17,smoothstep(16.,85.,margin));
-  alpha=mix(max(alpha*page, .36*tracking), .94-.16*secondary,dark);
+  alpha=mix(max(alpha*page, .43*tracking), .94-.16*secondary,dark);
   gl_FragColor=vec4(mix(charcoal,lit,dark),alpha);
 }`
 
@@ -94,7 +99,7 @@ function createStrand(path, secondary, box, uniforms) {
   )
   const rest = curve.getSpacedPoints(rings)
   const edge = edgeCurve.getSpacedPoints(rings)
-  const radius = Math.min(15, width * 0.0089) * (secondary ? 0.7 : 1)
+  const radius = secondary ? Math.min(15, width * 0.0089) * 0.7 : Math.min(22, width * 0.012)
   const line = new Float32Array((rings + 1) * 4)
   const texture = new DataTexture(line, rings + 1, 1, RGBAFormat, FloatType)
   const material = new ShaderMaterial({
@@ -110,7 +115,7 @@ function createStrand(path, secondary, box, uniforms) {
     transparent: true,
     depthWrite: false,
   })
-  const mesh = new Mesh(new TubeGeometry(curve, rings, radius, 24, false), material)
+  const mesh = new Mesh(new TubeGeometry(curve, rings, radius, secondary ? 24 : 32, false), material)
   mesh.frustumCulled = false
 
   function update(shift, page, trail) {
