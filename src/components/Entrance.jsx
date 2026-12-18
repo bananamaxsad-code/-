@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight } from 'lucide-react'
 import { siteConfig } from '../data/siteConfig'
-import { assemblePage } from '../entranceFragments'
+import { foldDisk } from '../entranceFragments'
 
 const { entrance, actions } = siteConfig
 const reducedMotion = '(prefers-reduced-motion: reduce)'
@@ -16,9 +16,13 @@ export function Entrance() {
   const canvas = useRef(null)
   const space = useRef(null)
   const fragments = useRef(null)
-  const [poster] = useState(() =>
-    matchMedia('(max-aspect-ratio: 4/5)').matches ? entrance.portraitPoster : entrance.poster,
+  const [portrait] = useState(() => matchMedia('(max-aspect-ratio: 4/5)').matches)
+  const [useShader] = useState(
+    () =>
+      matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches &&
+      !navigator.connection?.saveData,
   )
+  const poster = portrait ? entrance.portraitPoster : entrance.poster
 
   useLayoutEffect(() => {
     if (!visible) {
@@ -43,8 +47,6 @@ export function Entrance() {
     const onEnd = (event) => {
       if (event.animationName === 'arrival') finish()
     }
-    const start = performance.now()
-    const timeout = setTimeout(finish, entrance.duration + 250)
     document.body.style.setProperty('--flight', entrance.duration + 'ms')
     document.body.classList.add('entering')
     page.inert = true
@@ -52,39 +54,55 @@ export function Entrance() {
     events.forEach((name) => window.addEventListener(name, finish, { passive: true }))
     motion.addEventListener('change', finish)
 
-    const clearFragments = assemblePage(fragments.current, page, entrance.duration)
-
-    // Первый кадр отрендерен тем же шейдером. Он же остаётся на слабых устройствах.
     let stopped = false
     let frame
     let scene
-    async function animateDisk() {
+    let clearFragments
+    // При медленной загрузке сразу открываем страницу.
+    let timeout = setTimeout(finish, 450)
+    const image = new Image()
+    image.src = poster
+    image
+      .decode()
+      .then(() => {
+        if (stopped) return
+        clearTimeout(timeout)
+        const start = performance.now()
+        clearFragments = foldDisk(fragments.current, portrait, entrance.duration)
+        stage.classList.add('ready')
+        timeout = setTimeout(finish, entrance.duration + 180)
+        if (useShader) animateDisk(start).catch(() => canvas.current?.classList.remove('lit'))
+      })
+      .catch(() => {
+        if (!stopped) finish()
+      })
+
+    // На большом экране шейдер добавляет движение в начальный кадр.
+    // К моменту разделения кольца остаются только текстуры.
+    async function animateDisk(start) {
       const surface = canvas.current
-      if (innerWidth < 768 || navigator.connection?.saveData) return
       const { createBlackHole } = await import('../blackHole')
-      if (stopped || performance.now() - start > entrance.duration * 0.4) return
+      if (stopped || performance.now() - start > entrance.duration * 0.1) return
       const gl = surface.getContext('webgl2', { alpha: false, failIfMajorPerformanceCaveat: true })
       if (!gl) return
       scene = createBlackHole(surface, gl)
-      const scale = Math.min(devicePixelRatio, Math.sqrt(1700000 / (innerWidth * innerHeight)))
+      const scale = Math.min(devicePixelRatio, Math.sqrt(950000 / (innerWidth * innerHeight)))
       scene.resize(innerWidth * scale, innerHeight * scale)
       const ready = performance.now()
       function paint(now) {
         const elapsed = now - ready
         scene.draw(elapsed / 1000)
-        if (now - start < entrance.duration * 0.57) frame = requestAnimationFrame(paint)
+        if (now - start < entrance.duration * 0.25) frame = requestAnimationFrame(paint)
       }
       paint(ready)
       surface.classList.add('lit')
     }
-    animateDisk().catch(() => canvas.current?.classList.remove('lit'))
-
     return () => {
       stopped = true
       cancelAnimationFrame(frame)
       clearTimeout(timeout)
       scene?.dispose()
-      clearFragments()
+      clearFragments?.()
       page.inert = false
       document.body.classList.remove('entering')
       document.body.style.removeProperty('--flight')
@@ -92,22 +110,24 @@ export function Entrance() {
       events.forEach((name) => window.removeEventListener(name, finish))
       motion.removeEventListener('change', finish)
     }
-  }, [visible])
+  }, [visible, portrait, poster, useShader])
 
   if (!visible) return null
   return createPortal(
     <>
       <div
         ref={space}
-        className="space"
+        className={portrait ? 'space is-portrait' : 'space'}
         aria-hidden="true"
         inert=""
         style={{ '--disk-image': `url(${poster})` }}
       >
-        <div className="accretion">
-          <canvas ref={canvas} />
-        </div>
         <div ref={fragments} className="fragment-field" />
+        {useShader && (
+          <div className="accretion">
+            <canvas ref={canvas} />
+          </div>
+        )}
       </div>
       <button type="button" className="skip-flight" onClick={() => setVisible(false)}>
         <span>

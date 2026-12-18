@@ -7,25 +7,32 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: #000;
   pointer-events: none;
-  animation: arrival var(--flight) linear both;
 }
-.accretion {
-  position: absolute;
-  inset: 0;
-  background-image: var(--disk-image);
-  background-position: center;
-  background-size: auto 100%;
-  background-repeat: no-repeat;
-  animation: approach var(--flight) cubic-bezier(0.35, 0, 0.25, 1) both;
-}
-.accretion::after {
+.space::before {
   content: '';
   position: absolute;
   inset: 0;
   background: #000;
-  animation: dim-disk var(--flight) both;
+}
+.space.ready::before {
+  animation: arrival var(--flight) linear both;
+}
+.fragment-field,
+.accretion {
+  position: absolute;
+  inset: 0;
+}
+.disk-fragment {
+  position: absolute;
+  background: #000 var(--disk-image) no-repeat;
+  will-change: transform, opacity;
+}
+.is-portrait .disk-fragment {
+  background-image: linear-gradient(#000, transparent 10% 88%, #000), var(--disk-image);
+}
+.space.ready .accretion {
+  animation: fade-shader var(--flight) linear both;
 }
 .accretion canvas {
   width: 100%;
@@ -35,48 +42,6 @@
 }
 .accretion canvas.lit {
   opacity: 1;
-}
-.fragment-field {
-  position: absolute;
-  inset: 0;
-  perspective: 1300px;
-  perspective-origin: center 49%;
-}
-.disk-splinter {
-  position: absolute;
-  left: 50%;
-  top: 49%;
-  opacity: 0;
-  background: linear-gradient(110deg, #525761, #dddeda 68%, #a6a8a5);
-  clip-path: polygon(0 60%, 73% 0, 100% 90%, 30% 100%);
-}
-.page-fragment {
-  position: absolute;
-  opacity: 0;
-  will-change: transform, opacity;
-}
-.fragment-face,
-.fragment-glow {
-  position: absolute;
-  inset: 0;
-}
-.fragment-face {
-  contain: paint;
-}
-.fragment-page {
-  position: absolute;
-  overflow: clip;
-  background: var(--paper);
-}
-/* Копия уже собрана, а анимации прокрутки действуют на саму страницу. */
-.fragment-page .section > .layer {
-  opacity: 1 !important;
-  transform: none !important;
-}
-.fragment-glow {
-  background-image: linear-gradient(132deg, #c0c4c759, transparent 37%, #0008), var(--disk-image);
-  background-size: cover, 310%;
-  box-shadow: inset 0 0 0 1px #e4e6ed52;
 }
 .skip-flight {
   z-index: 21;
@@ -99,6 +64,8 @@
   color: #ecece9;
   font: 12px var(--mono);
   text-shadow: 0 1px 5px #000;
+}
+.space.ready + .skip-flight span {
   animation: skip-fade var(--flight) both;
 }
 .thread,
@@ -110,56 +77,36 @@
   opacity: 0;
 }
 
-@keyframes approach {
-  0% {
-    transform: scale(1.025) rotate(-1deg);
-  }
-  100% {
-    transform: scale(1.55) rotate(5deg);
-  }
-}
-@keyframes dim-disk {
+@keyframes fade-shader {
   0%,
-  25% {
-    opacity: 0;
+  12% {
+    opacity: 1;
   }
-  79%,
+  23%,
   100% {
-    opacity: 0.84;
+    opacity: 0;
   }
 }
 @keyframes skip-fade {
   0%,
-  76% {
+  68% {
     opacity: 0.85;
   }
-  94%,
+  91%,
   100% {
     opacity: 0;
   }
 }
 @keyframes arrival {
   0%,
-  90% {
+  35% {
     opacity: 1;
   }
+  59% {
+    opacity: 0.36;
+  }
+  82%,
   100% {
     opacity: 0;
-  }
-}
-@media (max-aspect-ratio: 351/284) {
-  .accretion {
-    background-size: 270% auto;
-  }
-}
-@media (max-aspect-ratio: 4/5) {
-  .accretion {
-    background-size: 100% auto;
-    mask-image: linear-gradient(
-      transparent calc(50% - 61vw),
-      black calc(50% - 40vw),
-      black calc(50% + 40vw),
-      transparent calc(50% + 61vw)
-    );
   }
 }
