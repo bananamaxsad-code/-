@@ -238,8 +238,9 @@ export const siteConfig = {
   // Длительность заставки в миллисекундах и первый кадр для устройств без WebGL.
   entrance: {
     duration: 2440,
+    mobileDuration: 680,
     poster: '/images/black-hole.webp',
-    portraitPoster: '/images/black-hole-portrait.webp',
+    portraitPoster: '/images/black-hole-mobile.webp',
   },
   hero: {
     label: 'Собственное производство в Иваново',
@@ -293,7 +294,10 @@ export const siteConfig = {
     priceFile: 'specnit.csv',
     priceUrl: '',
     columns: ['Артикул', 'Наименование', 'Параметры', 'Наличие', 'Цена'],
+    catalogSprite: '/images/models-small.webp',
     imageUrl: '/images/models.webp',
+    catalogGlove: '/images/glove-small.webp',
+    heroGloveSmall: '/images/glove-720.webp',
     dotUrl: '/images/glove.webp',
     // Позиции рисунков на общем фото моделей, слева направо, сверху вниз.
     sprites: {

@@ -1,6 +1,5 @@
 import { createRoot } from 'react-dom/client'
 import { useState, lazy, Suspense } from 'react'
-import { MotionConfig } from 'framer-motion'
 import '@fontsource-variable/inter'
 import '@fontsource/jetbrains-mono/400.css'
 import './style.css'
@@ -44,7 +43,7 @@ function App() {
     }
   }
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <Entrance />
       <div id="home" />
       <Header open={open} />
@@ -81,7 +80,7 @@ function App() {
       )}
       {documentId && <Legal id={documentId} close={() => legal(null)} back={!!dialog} />}
       {(!cookies || settings) && <Cookies show={settings} choose={choose} legal={legal} />}
-    </MotionConfig>
+    </>
   )
 }
 createRoot(document.getElementById('root')).render(<App />)

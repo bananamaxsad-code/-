@@ -13,6 +13,21 @@
 .space.ready {
   animation: arrival var(--flight) cubic-bezier(0.4, 0, 0.2, 1) both;
 }
+.space-light.ready {
+  animation: light-arrival var(--flight) ease-out both;
+}
+.space-light:not(.ready) {
+  opacity: 0;
+}
+@keyframes light-arrival {
+  0%,
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 .ribbons,
 .accretion {
   position: absolute;
@@ -38,6 +53,9 @@
 }
 .space.ready .accretion {
   animation: fade-disk var(--flight) ease-in-out both;
+}
+.space.space-light .accretion {
+  animation: none;
 }
 .accretion canvas {
   width: 100%;

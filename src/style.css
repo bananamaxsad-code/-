@@ -272,8 +272,16 @@ footer button:hover {
   display: none;
 }
 .hero {
+  position: relative;
   overflow: hidden;
   background: radial-gradient(ellipse 32% 65% at 73% 48%, #141414, #060606 65%, #000);
+}
+.hero-thread {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .hero-layout {
   display: grid;
@@ -360,6 +368,11 @@ h1 span {
 .presentation .product-image {
   width: min(100cqw, 100cqh);
   filter: url(#studio);
+}
+@media (hover: none) {
+  .presentation .product-image {
+    filter: none;
+  }
 }
 .callout {
   position: absolute;

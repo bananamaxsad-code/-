@@ -72,13 +72,13 @@ function captureTarget(element, box, ratio) {
   return texture
 }
 
-function buildRibbon(stream, width, height, ratio, mobile) {
+function buildRibbon(stream, width, height, ratio) {
   const element = document.querySelector('.hero ' + stream.selector)
   const box = element.getBoundingClientRect()
   if (box.top >= height || !box.width) return
   const texture = captureTarget(element, box, ratio)
   const unit = Math.min(height * 0.284, width * 0.351)
-  const count = 3 * Math.ceil(Math.max(box.width, unit * 1.6) / (mobile ? 10.5 : 9))
+  const count = 3 * Math.ceil(Math.max(box.width, unit * 1.6) / 9)
   const columns = Array.from({ length: count + 1 }, (_, index) => {
     const u = index / count
     const angle = (u - 0.5) * 2.45
@@ -174,17 +174,14 @@ function paintRibbon(ctx, ribbon, time) {
 }
 
 export function assembleHero(canvas, duration) {
-  const mobile = matchMedia('(max-width: 899px), (pointer: coarse)').matches
   const width = canvas.clientWidth
   const height = canvas.clientHeight
-  const ratio = Math.min(devicePixelRatio, 2, Math.sqrt((mobile ? 570000 : 1600000) / (width * height)))
+  const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(1600000 / (width * height)))
   canvas.width = Math.round(width * ratio)
   canvas.height = Math.round(height * ratio)
   const ctx = canvas.getContext('2d')
   ctx.scale(ratio, ratio)
-  const ribbons = streams
-    .map((stream) => buildRibbon(stream, width, height, ratio, mobile))
-    .filter(Boolean)
+  const ribbons = streams.map((stream) => buildRibbon(stream, width, height, ratio)).filter(Boolean)
   return (start) => {
     let frame
     function draw(now) {

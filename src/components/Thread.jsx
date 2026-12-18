@@ -27,12 +27,14 @@ function simpleThread(canvas) {
   let width, height, strands
   const line = new Float32Array((segments + 1) * 2)
 
-  function resize(box) {
+  function resize(box, local = false) {
     width = box.width
     height = box.height
     // В колонке оставляем заголовку и кнопкам спокойный фон.
     const showcase = width < 768 ? document.querySelector('.showcase').getBoundingClientRect() : null
-    const heroTop = showcase ? showcase.top + scrollY : box.heroTop
+    const heroTop = showcase
+      ? showcase.top - (local ? canvas.parentElement.getBoundingClientRect().top : -scrollY)
+      : box.heroTop
     const heroHeight = showcase?.height ?? box.heroHeight
     const ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(760000 / (width * height)))
     canvas.width = Math.round(width * ratio)
@@ -57,21 +59,26 @@ function simpleThread(canvas) {
     const lightBase = 'rgba(24,24,24,' + page * 0.32 + ')'
     const lightHighlight = 'rgba(120,120,125,' + page * 0.22 + ')'
     let end = 0
-    base.addColorStop(0, lightBase)
-    highlight.addColorStop(0, lightHighlight)
-    for (const section of regions) {
-      const { top, bottom } = section.getBoundingClientRect()
-      if (bottom <= end || top >= height) continue
-      const from = Math.max(end, top) / height
-      end = Math.min(height, bottom)
-      for (const [ink, dark, light] of [
-        [base, '#28282b', lightBase],
-        [highlight, '#69696d', lightHighlight],
-      ]) {
-        ink.addColorStop(from, light)
-        ink.addColorStop(from, dark)
-        ink.addColorStop(end / height, dark)
-        ink.addColorStop(end / height, light)
+    if (!regions) {
+      base.addColorStop(0, '#28282b')
+      highlight.addColorStop(0, '#69696d')
+    } else {
+      base.addColorStop(0, lightBase)
+      highlight.addColorStop(0, lightHighlight)
+      for (const section of regions) {
+        const { top, bottom } = section.getBoundingClientRect()
+        if (bottom <= end || top >= height) continue
+        const from = Math.max(end, top) / height
+        end = Math.min(height, bottom)
+        for (const [ink, dark, light] of [
+          [base, '#28282b', lightBase],
+          [highlight, '#69696d', lightHighlight],
+        ]) {
+          ink.addColorStop(from, light)
+          ink.addColorStop(from, dark)
+          ink.addColorStop(end / height, dark)
+          ink.addColorStop(end / height, light)
+        }
       }
     }
     ctx.clearRect(0, 0, width, height)
@@ -125,8 +132,45 @@ export default function Thread() {
       cleanup = undefined
       container.replaceChildren()
       let canvas = document.createElement('canvas')
+      if (light.matches) {
+        const hero = document.querySelector('.hero')
+        canvas.className = 'hero-thread'
+        canvas.setAttribute('aria-hidden', 'true')
+        hero.prepend(canvas)
+        const surface = simpleThread(canvas)
+        const measure = () => {
+          if (document.body.classList.contains('entering')) return
+          surface.resize(
+            {
+              width: hero.clientWidth,
+              height: hero.clientHeight,
+              heroTop: 0,
+              heroHeight: hero.clientHeight,
+            },
+            true,
+          )
+          surface.draw(0, 0)
+        }
+        const observer = new ResizeObserver(measure)
+        observer.observe(hero)
+        observer.observe(hero.querySelector('.showcase'))
+        const entrance = new MutationObserver(() => {
+          if (document.body.classList.contains('entering')) return
+          entrance.disconnect()
+          requestAnimationFrame(measure)
+        })
+        if (document.body.classList.contains('entering')) {
+          entrance.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+        }
+        cleanup = () => {
+          observer.disconnect()
+          entrance.disconnect()
+          canvas.remove()
+        }
+        return
+      }
       let renderer
-      if (!light.matches && !reduced.matches) {
+      if (!reduced.matches) {
         try {
           const { weave } = await import('../weave')
           if (id !== version) return

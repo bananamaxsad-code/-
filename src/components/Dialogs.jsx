@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, Download, X } from 'lucide-react'
-import { motion } from 'framer-motion'
 import { Button } from './UI'
 import { siteConfig as site } from '../data/siteConfig'
 import { errorsFor, makeCsv, summary, productLine, getProduct } from '../domain'
@@ -25,18 +24,13 @@ export function Dialog({ title, close, children }) {
         if (e.target === ref.current) close()
       }}
     >
-      <motion.div
-        className="dialog-content"
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.18 }}
-      >
+      <div className="dialog-content">
         <button className="dialog-close" aria-label={actions.close} onClick={close}>
           <X size={24} />
         </button>
         <h2>{title}</h2>
         {children}
-      </motion.div>
+      </div>
     </dialog>
   )
 }

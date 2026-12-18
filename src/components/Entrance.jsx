@@ -17,6 +17,7 @@ export function Entrance() {
   const space = useRef(null)
   const ribbons = useRef(null)
   const [portrait] = useState(() => matchMedia('(max-aspect-ratio: 4/5)').matches)
+  const [light] = useState(() => matchMedia('(max-width: 899px), (pointer: coarse)').matches)
   const [useShader] = useState(
     () =>
       matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)').matches &&
@@ -45,11 +46,13 @@ export function Entrance() {
     }
     const events = ['keydown', 'wheel', 'touchmove', 'scroll', 'resize', 'pagehide']
     const onEnd = (event) => {
-      if (event.animationName === 'arrival') finish()
+      if (event.animationName === 'arrival' || event.animationName === 'light-arrival') finish()
     }
-    document.body.style.setProperty('--flight', entrance.duration + 'ms')
+    const duration = light ? entrance.mobileDuration : entrance.duration
+    document.body.style.setProperty('--flight', duration + 'ms')
     document.body.classList.add('entering')
-    page.inert = true
+    // Короткое появление на телефоне не блокирует элементы страницы.
+    page.inert = !light
     stage.addEventListener('animationend', onEnd)
     events.forEach((name) => window.addEventListener(name, finish, { passive: true }))
     motion.addEventListener('change', finish)
@@ -66,6 +69,11 @@ export function Entrance() {
       await image.decode()
       if (stopped) return
       clearTimeout(timeout)
+      if (light) {
+        stage.classList.add('ready')
+        timeout = setTimeout(finish, duration + 180)
+        return
+      }
       const glove = page.querySelector('.presentation img')
       // Текстуры измеряем после раскладки и декодирования. На медленной сети
       // сохраняем ограничение времени ожидания, чтобы сайт можно было открыть сразу.
@@ -125,27 +133,29 @@ export function Entrance() {
       events.forEach((name) => window.removeEventListener(name, finish))
       motion.removeEventListener('change', finish)
     }
-  }, [visible, portrait, poster, useShader])
+  }, [visible, portrait, poster, useShader, light])
 
   if (!visible) return null
   return createPortal(
     <>
       <div
         ref={space}
-        className={portrait ? 'space is-portrait' : 'space'}
+        className={`space${portrait ? ' is-portrait' : ''}${light ? ' space-light' : ''}`}
         aria-hidden="true"
         inert=""
         style={{ '--disk-image': `url(${poster})` }}
       >
         <div className="accretion">{useShader && <canvas ref={canvas} />}</div>
-        <canvas className="ribbons" ref={ribbons} />
+        {!light && <canvas className="ribbons" ref={ribbons} />}
       </div>
-      <button type="button" className="skip-flight" onClick={() => setVisible(false)}>
-        <span>
-          {actions.skip}
-          <ArrowRight size={16} />
-        </span>
-      </button>
+      {!light && (
+        <button type="button" className="skip-flight" onClick={() => setVisible(false)}>
+          <span>
+            {actions.skip}
+            <ArrowRight size={16} />
+          </span>
+        </button>
+      )}
     </>,
     document.body,
   )

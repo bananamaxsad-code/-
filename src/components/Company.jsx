@@ -174,7 +174,7 @@ export function Contacts({ open, allowMap }) {
           ))}
         </div>
         <div className="map">
-          {allowMap || load ? (
+          {load || (allowMap && matchMedia('(hover: hover)').matches) ? (
             <iframe
               title={contacts.map}
               loading="lazy"

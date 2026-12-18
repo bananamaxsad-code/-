@@ -13,7 +13,6 @@ import {
   Truck,
   X,
 } from 'lucide-react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { Brand, Button, Eyebrow, ProductImage, RippleButton } from './UI'
 import { siteConfig as site } from '../data/siteConfig'
 import { tel, serial, getProduct } from '../domain'
@@ -95,6 +94,7 @@ export function Header({ open }) {
 const icons = [Factory, Package, Truck, Headset]
 function Showcase() {
   const [index, show] = useState(0)
+  const gesture = useRef(null)
   const n = hero.slides.length
   const item = getProduct(hero.slides[index])
   const change = (offset) => show((i) => (i + offset + n) % n)
@@ -109,24 +109,26 @@ function Showcase() {
           />
         </filter>
       </svg>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          className="presentation"
-          key={index}
-          initial={{ opacity: 0, x: 12 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -12 }}
-          transition={{ duration: 0.22 }}
-          drag="x"
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.15}
-          onDragEnd={(_, info) => {
-            if (Math.abs(info.offset.x) > 55) change(info.offset.x < 0 ? 1 : -1)
-          }}
-        >
-          <ProductImage product={item} hero />
-        </motion.div>
-      </AnimatePresence>
+      <div
+        className="presentation"
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return
+          gesture.current = { id: event.pointerId, x: event.clientX }
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onPointerCancel={() => {
+          gesture.current = null
+        }}
+        onPointerUp={(event) => {
+          const start = gesture.current
+          if (start?.id !== event.pointerId) return
+          gesture.current = null
+          const offset = event.clientX - start.x
+          if (Math.abs(offset) > 55) change(offset < 0 ? 1 : -1)
+        }}
+      >
+        <ProductImage key={index} product={item} hero />
+      </div>
       <div className="callout">
         <svg viewBox="0 0 124 55" fill="none" aria-hidden>
           <path d="M12 12L55 52H124" stroke="currentColor" />

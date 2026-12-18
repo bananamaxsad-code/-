@@ -152,6 +152,18 @@
   flex-direction: column;
   border: 1px solid #c5c5c0;
   box-shadow: 0 3px 6px #1112;
+  transition: transform 0.26s cubic-bezier(0.2, 0.75, 0.28, 1);
+}
+.card[data-layer='0'] {
+  z-index: 3;
+}
+.card[data-layer='1'] {
+  z-index: 2;
+  transform: translateY(-5%) scale(0.9) rotate(-1.6deg);
+}
+.card[data-layer='2'] {
+  z-index: 1;
+  transform: translateY(-8%) scale(0.81) rotate(1.6deg);
 }
 .card[aria-hidden='true'] {
   pointer-events: none;
@@ -212,9 +224,17 @@
   mix-blend-mode: screen;
   transition: transform 0.45s;
 }
-.card:hover .product-image,
-.catalog-stack:has(.catalog-photo-action:hover) .card[aria-hidden='false'] .product-image {
-  transform: scale(1.055) rotate(-3deg);
+@media (hover: hover) {
+  .card:hover .product-image,
+  .catalog-stack:has(.catalog-photo-action:hover) .card[aria-hidden='false'] .product-image {
+    transform: scale(1.055) rotate(-3deg);
+  }
+}
+@media (pointer: coarse) {
+  .field select,
+  .quantity input {
+    font-size: 16px;
+  }
 }
 .card-body {
   padding: 11px 12px 12px;
@@ -247,6 +267,7 @@
   gap: 6px;
 }
 .catalog-controls {
+  position: relative;
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) 42px;
   align-items: center;

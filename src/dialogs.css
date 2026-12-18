@@ -12,7 +12,11 @@ dialog {
 }
 dialog::backdrop {
   background: #000a;
-  backdrop-filter: blur(5px);
+}
+@media (hover: hover) {
+  dialog::backdrop {
+    backdrop-filter: blur(5px);
+  }
 }
 .dialog-content {
   padding: 40px 36px 34px;

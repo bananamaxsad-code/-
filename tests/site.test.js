@@ -17,6 +17,9 @@ test('Уникальные артикулы, прайс и доступност�
   for (const sku of site.hero.slides) assert.ok(getProduct(sku))
   for (const url of [
     catalog.imageUrl,
+    catalog.catalogSprite,
+    catalog.catalogGlove,
+    catalog.heroGloveSmall,
     catalog.dotUrl,
     site.quality.image,
     site.entrance.poster,

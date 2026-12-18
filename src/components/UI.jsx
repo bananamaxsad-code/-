@@ -1,21 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { useRef } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { siteConfig as site } from '../data/siteConfig'
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
-
-export function usePrefersReducedMotion() {
-  const [reducedMotion, setReducedMotion] = useState(() => matchMedia(reducedMotionQuery).matches)
-  useEffect(() => {
-    const query = matchMedia(reducedMotionQuery)
-    const update = () => setReducedMotion(query.matches)
-    query.addEventListener('change', update)
-    update()
-    return () => query.removeEventListener('change', update)
-  }, [])
-  return reducedMotion
-}
 
 export function Brand() {
   return (
@@ -29,7 +16,7 @@ export function RippleButton({ children, className = '', onClick, ...props }) {
   const ripple = useRef(null)
 
   function handleClick(event) {
-    if (!matchMedia(reducedMotionQuery).matches) {
+    if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
       const wave = ripple.current
       const { left, top, width, height } = wave.parentElement.getBoundingClientRect()
       const x = event.detail ? Math.max(0, Math.min(width, event.clientX - left)) : width / 2
@@ -96,33 +83,29 @@ export function Heading({ data }) {
 export function Section({ id, children, className = '' }) {
   return (
     <section id={id} className={'section ' + className}>
-      <motion.div
-        className="wrap layer"
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: '90px' }}
-        transition={{ duration: 0.44 }}
-      >
-        {children}
-      </motion.div>
+      <div className="wrap layer">{children}</div>
     </section>
   )
 }
 export function ProductImage({ product, hero = false }) {
   const c = site.catalog
   const coords = c.sprites[product.image]
-  const style = { filter: 'brightness(' + (c.brightness[product.color] || 1) + ')' }
+  const brightness = c.brightness[product.color] ?? 1
+  const style = brightness === 1 ? {} : { filter: 'brightness(' + brightness + ')' }
   if (coords)
     Object.assign(style, { left: -100 * coords[0] + '%', top: -100 * coords[1] + '%', width: '300%' })
   return (
-    <div className="product-image">
+    <picture className="product-image">
+      {hero && <source media="(hover: none)" srcSet={coords ? c.catalogSprite : c.heroGloveSmall} />}
       <img
         style={style}
-        src={coords ? c.imageUrl : c.dotUrl}
+        src={coords ? (hero ? c.imageUrl : c.catalogSprite) : hero ? c.dotUrl : c.catalogGlove}
+        fetchPriority={hero ? 'high' : undefined}
+        decoding="async"
         alt={product.name}
         loading={hero ? 'eager' : 'lazy'}
         draggable={false}
       />
-    </div>
+    </picture>
   )
 }
