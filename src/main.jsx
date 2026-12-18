@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { useState, lazy, Suspense } from 'react'
+import { useState } from 'react'
 import '@fontsource-variable/inter'
 import '@fontsource/jetbrains-mono/400.css'
 import './style.css'
@@ -10,7 +10,6 @@ import { FactoryInfo, Contacts, Documents, Footer } from './components/Company'
 import { LeadDialog, Legal, Cookies } from './components/Dialogs'
 import { Entrance } from './components/Entrance'
 
-const Thread = lazy(() => import('./components/Thread'))
 const key = siteConfig.cookies.key
 function App() {
   const [dialog, open] = useState(null)
@@ -47,9 +46,6 @@ function App() {
       <Entrance />
       <div id="home" />
       <Header open={open} />
-      <Suspense fallback={null}>
-        <Thread />
-      </Suspense>
       <main>
         <Intro open={open} />
         <Catalog items={items} toggle={toggle} open={open} />

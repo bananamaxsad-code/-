@@ -91,11 +91,9 @@
 .space.ready + .skip-flight span {
   animation: skip-fade var(--flight) both;
 }
-.thread,
 .cookies {
   transition: opacity 0.35s ease;
 }
-.entering .thread,
 .entering .cookies {
   opacity: 0;
 }
