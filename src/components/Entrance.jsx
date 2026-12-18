@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight } from 'lucide-react'
 import { siteConfig } from '../data/siteConfig'
-import { foldDisk } from '../entranceFragments'
+import { assembleHero } from '../entranceFragments'
 
 const { entrance, actions } = siteConfig
 const reducedMotion = '(prefers-reduced-motion: reduce)'
@@ -15,7 +15,7 @@ export function Entrance() {
   const [visible, setVisible] = useState(shouldPlay)
   const canvas = useRef(null)
   const space = useRef(null)
-  const fragments = useRef(null)
+  const ribbons = useRef(null)
   const [portrait] = useState(() => matchMedia('(max-aspect-ratio: 4/5)').matches)
   const [useShader] = useState(
     () =>
@@ -55,27 +55,41 @@ export function Entrance() {
     motion.addEventListener('change', finish)
 
     let stopped = false
-    let frame
+    let frame, preparation
     let scene
-    let clearFragments
+    let stopRibbons
     // При медленной загрузке сразу открываем страницу.
     let timeout = setTimeout(finish, 450)
     const image = new Image()
     image.src = poster
-    image
-      .decode()
-      .then(() => {
+    async function prepare() {
+      await image.decode()
+      if (stopped) return
+      clearTimeout(timeout)
+      const glove = page.querySelector('.presentation img')
+      // Текстуры измеряем после раскладки и декодирования. На медленной сети
+      // сохраняем ограничение времени ожидания, чтобы сайт можно было открыть сразу.
+      await Promise.race([
+        Promise.allSettled([document.fonts.ready, glove.decode()]),
+        new Promise((resolve) => {
+          timeout = setTimeout(resolve, 360)
+        }),
+      ])
+      if (stopped) return
+      clearTimeout(timeout)
+      const begin = assembleHero(ribbons.current, entrance.duration)
+      preparation = requestAnimationFrame(() => {
         if (stopped) return
-        clearTimeout(timeout)
         const start = performance.now()
-        clearFragments = foldDisk(fragments.current, portrait, entrance.duration)
+        stopRibbons = begin(start)
         stage.classList.add('ready')
         timeout = setTimeout(finish, entrance.duration + 180)
         if (useShader) animateDisk(start).catch(() => canvas.current?.classList.remove('lit'))
       })
-      .catch(() => {
-        if (!stopped) finish()
-      })
+    }
+    prepare().catch(() => {
+      if (!stopped) finish()
+    })
 
     // На большом экране шейдер добавляет движение в начальный кадр.
     // К моменту разделения кольца остаются только текстуры.
@@ -99,10 +113,11 @@ export function Entrance() {
     }
     return () => {
       stopped = true
+      cancelAnimationFrame(preparation)
       cancelAnimationFrame(frame)
       clearTimeout(timeout)
       scene?.dispose()
-      clearFragments?.()
+      stopRibbons?.()
       page.inert = false
       document.body.classList.remove('entering')
       document.body.style.removeProperty('--flight')
@@ -122,12 +137,8 @@ export function Entrance() {
         inert=""
         style={{ '--disk-image': `url(${poster})` }}
       >
-        <div ref={fragments} className="fragment-field" />
-        {useShader && (
-          <div className="accretion">
-            <canvas ref={canvas} />
-          </div>
-        )}
+        <div className="accretion">{useShader && <canvas ref={canvas} />}</div>
+        <canvas className="ribbons" ref={ribbons} />
       </div>
       <button type="button" className="skip-flight" onClick={() => setVisible(false)}>
         <span>

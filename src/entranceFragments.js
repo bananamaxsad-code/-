@@ -1,103 +1,188 @@
-// Соседние фрагменты используют одни и те же вершины и координаты текстуры.
-function makePolygons(width, height, columns) {
-  const rows = 4
-  const corners = Array.from({ length: rows + 1 }, (_, row) =>
-    Array.from({ length: columns + 1 }, (_, column) => {
-      const x = column / columns
-      return {
-        x: width * (column === 1 ? x + Math.sin(row * 2.2) * 0.12 : x),
-        y: height * (row === 0 || row === rows ? row / rows : row / rows - (x - 0.5) * 0.12),
-      }
-    }),
-  )
+// Геометрия диска совпадает с проекцией в blackHole.js.
+// Две верхние дуги питают заголовок, нижняя — перчатку, передний край — обе кнопки.
+const streams = [
+  { selector: 'h1 span:first-child', radius: 1.43, start: 0.16, bend: -0.15 },
+  { selector: 'h1 span:last-child', radius: 1, start: 0.21, bend: -0.09 },
+  { selector: '.presentation .product-image', radius: -1.22, start: 0.18, bend: 0.27 },
+  { selector: '.hero-cta button:first-child', side: -1, start: 0.26, bend: 0.12 },
+  { selector: '.hero-cta button:last-child', side: 1, start: 0.3, bend: 0.17 },
+]
 
-  const polygons = []
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < columns; column++) {
-      const top = corners[row]
-      const bottom = corners[row + 1]
-      polygons.push([top[column], top[column + 1], bottom[column + 1], bottom[column]])
+function smooth(time) {
+  const t = Math.max(0, Math.min(time, 1))
+  return t * t * (3 - 2 * t)
+}
+
+function drawLabel(ctx, element, box) {
+  const style = getComputedStyle(element)
+  const icon = element.querySelector('svg')
+  if (icon) {
+    ctx.beginPath()
+    if (ctx.roundRect)
+      ctx.roundRect(0.5, 0.5, box.width - 1, box.height - 1, parseFloat(style.borderRadius))
+    else ctx.rect(0.5, 0.5, box.width - 1, box.height - 1)
+    ctx.fillStyle = style.backgroundColor
+    ctx.strokeStyle = style.borderColor
+    ctx.fill()
+    ctx.stroke()
+    const bounds = icon.getBoundingClientRect()
+    ctx.save()
+    ctx.translate(bounds.x - box.x, bounds.y - box.y)
+    ctx.scale(bounds.width / 24, bounds.height / 24)
+    ctx.strokeStyle = style.color
+    ctx.lineWidth = Number(icon.getAttribute('stroke-width'))
+    ctx.lineCap = ctx.lineJoin = 'round'
+    icon.querySelectorAll('path').forEach((path) => ctx.stroke(new Path2D(path.getAttribute('d'))))
+    ctx.restore()
+  }
+
+  const text = document.createRange()
+  text.selectNodeContents(element.firstChild)
+  const bounds = text.getBoundingClientRect()
+  ctx.fillStyle = style.color
+  ctx.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily
+  ctx.letterSpacing = style.letterSpacing
+  const metrics = ctx.measureText(element.textContent)
+  const baseline =
+    box.height / 2 +
+    (metrics.fontBoundingBoxAscent !== undefined
+      ? (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2
+      : parseFloat(style.fontSize) * 0.36)
+  ctx.translate(bounds.left - box.left, baseline)
+  ctx.scale(bounds.width / metrics.width, 1)
+  ctx.fillText(element.textContent, 0, 0)
+}
+
+// Только пять небольших текстур. Привязка берётся из фактической вёрстки,
+// в том числе при переносе кнопок и изменении размеров шрифта.
+function captureTarget(element, box, ratio) {
+  const image = element.querySelector('img')
+  if (image && !image.naturalWidth) return
+  const texture = document.createElement('canvas')
+  texture.width = Math.ceil(box.width * ratio)
+  texture.height = Math.ceil(box.height * ratio)
+  const ctx = texture.getContext('2d')
+  ctx.scale(ratio, ratio)
+  if (image) {
+    const bounds = image.getBoundingClientRect()
+    ctx.drawImage(image, bounds.x - box.x, bounds.y - box.y, bounds.width, bounds.height)
+  } else {
+    drawLabel(ctx, element, box)
+  }
+  return texture
+}
+
+function buildRibbon(stream, width, height, ratio, mobile) {
+  const element = document.querySelector('.hero ' + stream.selector)
+  const box = element.getBoundingClientRect()
+  if (box.top >= height || !box.width) return
+  const texture = captureTarget(element, box, ratio)
+  const unit = Math.min(height * 0.284, width * 0.351)
+  const count = Math.ceil(Math.max(box.width, unit * 1.6) / (mobile ? 3.5 : 3))
+  const columns = Array.from({ length: count + 1 }, (_, index) => {
+    const u = index / count
+    const angle = (u - 0.5) * 2.45
+    let x, y
+    if (stream.radius) {
+      x = Math.abs(stream.radius) * Math.sin(angle)
+      y = -stream.radius * Math.cos(angle)
+    } else {
+      x = (u - 0.5 + stream.side * 0.5) * 1.46
+      y = 0.185 + 0.035 * (1 - x * x)
+    }
+    return {
+      fromX: width / 2 + unit * (x * 0.986 + y * 0.164),
+      fromY: height / 2 + unit * (y * 0.986 - x * 0.164),
+      toX: box.left + box.width * u,
+      bend: unit * stream.bend * Math.sin(u * Math.PI),
+      delay: (stream.side === 1 ? 1 - u : u) * 0.16,
+      u,
+    }
+  })
+  return { ...stream, element, texture, columns, box, unit, ratio }
+}
+
+function paintRibbon(ctx, ribbon, time) {
+  const { columns, box, unit, start } = ribbon
+  const progress = (time - start) / 0.51
+  if (progress <= 0) return
+  const texture = (ribbon.texture ??= captureTarget(ribbon.element, box, ribbon.ratio))
+  if (progress >= 1) {
+    if (texture) ctx.drawImage(texture, box.left, box.top, box.width, box.height)
+    return
+  }
+
+  const centerY = box.y + box.height * 0.5
+  const travel = smooth(progress / 0.92)
+  for (const point of columns) {
+    const t = smooth((progress - point.delay) / 0.84)
+    const arc = 4 * t * (1 - t)
+    point.x = point.fromX + (point.toX - point.fromX) * travel
+    point.y = point.fromY + (centerY - point.fromY) * t + arc * point.bend
+    point.height = 1 + (box.height - 1) * smooth((t - 0.23) / 0.77)
+  }
+  if (texture) {
+    ctx.globalAlpha = smooth((progress - 0.25) / 0.29)
+    for (let i = 0; i < columns.length - 1; i++) {
+      const col = columns[i]
+      const next = columns[i + 1]
+      const h = (col.height + next.height) * 0.5
+      const top = (col.y + next.y - h) / 2
+      ctx.drawImage(
+        texture,
+        col.u * texture.width,
+        0,
+        texture.width / (columns.length - 1),
+        texture.height,
+        col.x,
+        top,
+        next.x - col.x + 0.55,
+        h,
+      )
     }
   }
-  return polygons
+
+  // Длинные блики расплетаются веером вдоль той же кривой, что и будущие элементы.
+  const light = smooth(progress / 0.18) * (1 - smooth((progress - 0.45) / 0.38))
+  const spread = unit * (0.008 + 0.049 * Math.sin(progress * Math.PI))
+  ctx.strokeStyle = '#fffaf1'
+  for (let lane = -2; lane <= 2; lane++) {
+    ctx.beginPath()
+    for (let i = 0; i < columns.length; i += 3) {
+      const point = columns[i]
+      const y = point.y + lane * spread * (0.46 + 0.36 * Math.sin(point.u * 6 + progress * 4))
+      ctx.lineTo(point.x, y)
+    }
+    ctx.lineWidth = lane === 0 ? 1.45 : 0.75
+    ctx.globalAlpha = light * (lane === 0 ? 0.95 : 0.38)
+    ctx.stroke()
+  }
+  ctx.globalAlpha = 1
 }
 
-function foldFrames(x, y, width, height, index) {
-  const centerX = x - width / 2
-  const centerY = y - height / 2
-  const drift = (index % 2 === 0 ? -1 : 1) * width * 0.035
-  // Общая траектория стягивает кольцо, затем отдельные участки
-  // скользят по дуге, расправляются и открывают исходный интерфейс.
-  return [
-    { transform: 'none', opacity: 1, offset: 0, easing: 'ease-in-out' },
-    {
-      transform: `translate(${-centerY * 0.025}px, ${centerX * 0.025}px) rotate(1.4deg) scale(1.04)`,
-      opacity: 1,
-      offset: 0.21,
-      easing: 'cubic-bezier(.36, 0, .54, 1)',
-    },
-    {
-      transform: `translate(${-centerY * 0.15 + drift}px, ${-centerY * 0.52 + centerX * 0.18}px)
-        rotate(${12 - (centerY * 25) / height}deg) scale(0.94, 0.62)`,
-      opacity: 1,
-      offset: 0.45,
-      easing: 'cubic-bezier(.34, 0, .24, 1)',
-    },
-    {
-      transform: `translate(${centerX * 0.04 + drift}px, ${centerY * 0.06 - centerX * 0.025}px)
-        rotate(${(centerY * 4) / height}deg) scale(1.07, 0.34)`,
-      opacity: 0.72,
-      offset: 0.67,
-      easing: 'cubic-bezier(.19, .5, .28, 1)',
-    },
-    { transform: 'translate(0, 0) rotate(0) scale(1.14, 0.08)', opacity: 0, offset: 1 },
-  ]
-}
-
-export function foldDisk(field, portrait, duration) {
-  const width = field.clientWidth
-  const height = field.clientHeight
-  const imageHeight = portrait ? width * 1.25 : Math.min(height, width * (0.351 / 0.284))
-  const imageWidth = portrait ? width : imageHeight * (2880 / 1320)
-  const imageLeft = (width - imageWidth) / 2
-  const imageTop = (height - imageHeight) / 2
-  const columns = width < 900 || matchMedia('(pointer: coarse)').matches ? 2 : 3
-  const elements = document.createDocumentFragment()
-  const layers = makePolygons(width, height, columns).map((points, index) => {
-    const left = Math.min(...points.map(({ x }) => x)) - 1
-    const top = Math.min(...points.map(({ y }) => y)) - 1
-    const right = Math.max(...points.map(({ x }) => x)) + 1
-    const bottom = Math.max(...points.map(({ y }) => y)) + 1
-    const x = (left + right) / 2
-    const y = (top + bottom) / 2
-    // Небольшой нахлёст закрывает субпиксельные зазоры, пока изображение целое.
-    const outline = points.map((point) => {
-      const px = point.x - left + Math.sign(point.x - x)
-      const py = point.y - top + Math.sign(point.y - y)
-      return `${px}px ${py}px`
-    })
-    const piece = document.createElement('div')
-    piece.className = 'disk-fragment'
-    Object.assign(piece.style, {
-      left: left + 'px',
-      top: top + 'px',
-      width: right - left + 'px',
-      height: bottom - top + 'px',
-      clipPath: `polygon(${outline.join(', ')})`,
-      backgroundSize: `${imageWidth}px ${imageHeight}px`,
-      backgroundPosition: `${imageLeft - left}px ${imageTop - top}px`,
-    })
-    elements.append(piece)
-    return { piece, frames: foldFrames(x, y, width, height, index), index }
-  })
-
-  field.append(elements)
-  const animations = layers.map(({ piece, frames, index }) => {
-    const delay = duration * (index / layers.length) * 0.085
-    return piece.animate(frames, { delay, duration: duration * 0.96 - delay, fill: 'both' })
-  })
-  return () => {
-    animations.forEach((animation) => animation.cancel())
-    field.replaceChildren()
+export function assembleHero(canvas, duration) {
+  const mobile = matchMedia('(max-width: 899px), (pointer: coarse)').matches
+  const width = canvas.clientWidth
+  const height = canvas.clientHeight
+  const ratio = Math.min(devicePixelRatio, 2, Math.sqrt((mobile ? 570000 : 1600000) / (width * height)))
+  canvas.width = Math.round(width * ratio)
+  canvas.height = Math.round(height * ratio)
+  const ctx = canvas.getContext('2d')
+  ctx.scale(ratio, ratio)
+  const ribbons = streams
+    .map((stream) => buildRibbon(stream, width, height, ratio, mobile))
+    .filter(Boolean)
+  return (start) => {
+    let frame
+    function draw(now) {
+      const t = (now - start) / duration
+      if (t >= 0.16) {
+        ctx.clearRect(0, 0, width, height)
+        for (const ribbon of ribbons) paintRibbon(ctx, ribbon, t)
+      }
+      if (t < 0.82) frame = requestAnimationFrame(draw)
+    }
+    frame = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(frame)
   }
 }

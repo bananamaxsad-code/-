@@ -7,7 +7,7 @@ import express from 'express'
 import { siteConfig as site } from '../src/data/siteConfig.js'
 import { calculate, getProduct, makeCsv, summary } from '../src/domain.js'
 import { createLeads } from '../server/leads.js'
-import { pullStrand } from '../src/threadMotion.js'
+import { curlThread } from '../src/threadMotion.js'
 
 test('Уникальные артикулы, прайс и доступность файлов', async () => {
   const { products, catalog, masks, documents } = site
@@ -27,19 +27,29 @@ test('Уникальные артикулы, прайс и доступност�
     if (url.startsWith('/')) await access('public' + url)
   }
 })
-test('Нить проходит через курсор, сохраняя концы на месте', () => {
-  for (const rings of [128, 384]) {
-    const line = new Float32Array((rings + 1) * 4)
-    for (let i = 0; i <= rings; i++) line[i * 4] = (i * 1440) / rings
-    const pin = { x: 850, y: 590, strength: 1 }
-    const along = 0.41
-    pullStrand(line, pin, along)
-    const i = Math.floor(rings * along) * 4
-    const t = (rings * along) % 1
-    const at = (k) => line[i + k] * (1 - t) + line[i + k + 4] * t
-    assert.ok(Math.hypot(at(0) - pin.x, at(1) - pin.y) < 1)
-    assert.deepEqual([...line.slice(0, 2)], [0, 0])
-    assert.deepEqual([...line.slice(-4, -2)], [1440, 0])
+test('Нить начинается у курсора, имеет конечную длину и завивается при прокрутке', () => {
+  for (const segments of [96, 168]) {
+    const line = new Float32Array((segments + 1) * 4)
+    const trail = {
+      x: 840,
+      y: 430,
+      phase: 0,
+      speed: 0.4,
+      strength: 1,
+      directions: new Float32Array(16),
+    }
+    curlThread(line, trail, 250)
+    assert.deepEqual([...line.slice(0, 2)], [trail.x, trail.y])
+    assert.ok(line.every(Number.isFinite))
+    assert.ok(line.at(-1) > 160 && line.at(-1) < 280)
+    const end = line.slice(-4, -2)
+    trail.phase += 1
+    curlThread(line, trail, 250)
+    assert.deepEqual([...line.slice(0, 2)], [trail.x, trail.y])
+    assert.notDeepEqual(line.slice(-4, -2), end)
+    trail.strength = 0
+    curlThread(line, trail, 250)
+    assert.equal(line.at(-1), 0)
   }
 })
 test('Расчёт объёма округляет упаковки вверх и меняет скидку на пороге', () => {

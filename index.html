@@ -5,8 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
-    <link rel="preload" as="image" href="__ENTRANCE__" media="(prefers-reduced-motion: no-preference) and (aspect-ratio > 4/5)" />
-    <link rel="preload" as="image" href="__PORTRAIT__" media="(prefers-reduced-motion: no-preference) and (max-aspect-ratio: 4/5)" />
+    <script data-wide="__ENTRANCE__" data-portrait="__PORTRAIT__">
+      if (!location.hash && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+        const { wide, portrait } = document.currentScript.dataset
+        const poster = new Image()
+        poster.fetchPriority = 'high'
+        poster.src = matchMedia('(max-aspect-ratio: 4/5)').matches ? portrait : wide
+      }
+    </script>
     <title>__TITLE__</title>
     <meta name="description" content="__DESCRIPTION__" />
   </head>
