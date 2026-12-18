@@ -9,7 +9,6 @@
   --dim: #585856;
   --line: #c6c6c2;
   --night: #05060a;
-  --meadow: url('/images/night-meadow.webp');
   --mono: 'JetBrains Mono', monospace;
   --bar: 82px;
   --gutter: 5.25vw;
@@ -63,6 +62,15 @@ select:disabled {
   position: relative;
   z-index: 2;
 }
+.flower-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
 [data-dark],
 header {
   background: var(--night);
@@ -70,9 +78,7 @@ header {
 }
 .samples[data-dark],
 footer[data-dark] {
-  background:
-    linear-gradient(100deg, #05060afa 15%, #05060ad9 60%, #05060aab),
-    var(--meadow) center 67% / cover no-repeat var(--night);
+  background: radial-gradient(ellipse at 87% 95%, #111923, var(--night) 70%);
 }
 h1,
 h2,
@@ -272,62 +278,11 @@ footer button:hover {
 }
 .hero {
   position: relative;
-  isolation: isolate;
   overflow: hidden;
-}
-.hero-meadow,
-.hero-meadow::before,
-.hero::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.hero-meadow::before {
-  content: '';
-  inset: -4%;
-  background: var(--meadow) center 60% / cover no-repeat;
-  transform-origin: 60% 70%;
-}
-.hero::after {
-  content: '';
   background:
-    linear-gradient(90deg, #05060ae8, #05060abd 38%, #05060a55 62%, transparent 88%),
-    radial-gradient(ellipse 17% 27% at 92% 75%, #05060ab3, transparent 96%),
-    radial-gradient(ellipse 37% 58% at 74% 48%, #080b1585, transparent 96%),
-    linear-gradient(180deg, #05060a47, transparent 36%, #05060a39);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .hero-meadow::before {
-    animation: meadow-drift 4.5s ease-out both;
-  }
-  .entering .hero-meadow::before {
-    animation-play-state: paused;
-  }
-  @supports (animation-timeline: view()) {
-    .hero {
-      view-timeline-name: --meadow-visibility;
-    }
-    .hero-meadow {
-      animation: meadow-rise linear both;
-      animation-duration: auto;
-      animation-timeline: --meadow-visibility;
-      animation-range: exit 0% exit 93%;
-    }
-  }
-}
-@keyframes meadow-drift {
-  from {
-    transform: scale(1.045) translate(0, 0.8%);
-  }
-  to {
-    transform: scale(1) translate(0, 0);
-  }
-}
-@keyframes meadow-rise {
-  to {
-    transform: translateY(-26%) scale(1.08);
-    opacity: 0.18;
-  }
+    radial-gradient(ellipse at 96% 103%, #14202b 0%, transparent 62%),
+    radial-gradient(ellipse at 55% 119%, #0e151d 0%, transparent 73%),
+    var(--night);
 }
 .hero-layout {
   display: grid;
@@ -655,7 +610,6 @@ h1 span {
   :root {
     --bar: 64px;
     --gutter: 5vw;
-    --meadow: url('/images/night-meadow-small.webp');
   }
   .header-phones,
   .header-actions .hours {
@@ -683,15 +637,6 @@ h1 span {
   }
   .hero-layout {
     display: block;
-  }
-  .hero-meadow::before {
-    background-position: center 70%;
-  }
-  .hero::after {
-    background:
-      linear-gradient(180deg, #05060af0 3%, #05060ac4 41%, #05060a44 66%, #05060a27 100%),
-      radial-gradient(ellipse 29% 23% at 83% 86%, #05060acc, transparent 100%),
-      radial-gradient(ellipse 68% 38% at 49% 74%, #080b1559, transparent 100%);
   }
   .hero-copy {
     padding: 42px 0 0;

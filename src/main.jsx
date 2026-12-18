@@ -9,6 +9,7 @@ import { Catalog, Calculator } from './components/Catalog'
 import { FactoryInfo, Contacts, Documents, Footer } from './components/Company'
 import { LeadDialog, Legal, Cookies } from './components/Dialogs'
 import { Entrance } from './components/Entrance'
+import { FlowerBackdrop } from './components/FlowerBackdrop'
 
 const key = siteConfig.cookies.key
 function App() {
@@ -46,6 +47,7 @@ function App() {
       <Entrance />
       <div id="home" />
       <Header open={open} />
+      <FlowerBackdrop />
       <main>
         <Intro open={open} />
         <Catalog items={items} toggle={toggle} open={open} />

@@ -23,8 +23,6 @@ test('Уникальные артикулы, прайс и доступност�
     site.quality.image,
     site.entrance.poster,
     site.entrance.portraitPoster,
-    '/images/night-meadow.webp',
-    '/images/night-meadow-small.webp',
     documents.declaration.fileUrl,
     documents.certificate.fileUrl,
   ]) {
