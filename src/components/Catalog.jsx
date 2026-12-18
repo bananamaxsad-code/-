@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { AnimatePresence, motion, useIsPresent } from 'framer-motion'
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Plus, RotateCcw, Send } from 'lucide-react'
 import { siteConfig as site } from '../data/siteConfig'
@@ -94,7 +94,6 @@ function Product({ product: p, layer, selected, toggle, reducedMotion }) {
 function ProductDeck({ products, items, toggle }) {
   const [position, setPosition] = useState(0)
   const nextShuffle = useRef(0)
-  const indexList = useRef(null)
   const reducedMotion = usePrefersReducedMotion()
   const count = products.length
   const multiple = count > 1
@@ -102,97 +101,74 @@ function ProductDeck({ products, items, toggle }) {
   const activeIndex = indexAt(position)
   const activeProduct = products[activeIndex]
 
-  useEffect(() => {
-    const list = indexList.current
-    const row = list?.children[activeIndex]
-    if (!row) return
-
-    const top = row.offsetTop
-    const bottom = top + row.offsetHeight
-    if (top < list.scrollTop) list.scrollTop = top
-    else if (bottom > list.scrollTop + list.clientHeight) {
-      list.scrollTop = bottom - list.clientHeight
-    }
-  }, [activeIndex])
-
-  function move(offset) {
-    if (offset === 0 || (!reducedMotion && performance.now() < nextShuffle.current)) return
-    nextShuffle.current = performance.now() + shuffleDuration * 1000
+  function move(offset, direct = false) {
+    const now = performance.now()
+    if (!direct && !reducedMotion && now < nextShuffle.current) return
+    nextShuffle.current = now + shuffleDuration * 1000
     setPosition((previous) => previous + offset)
   }
 
   return (
-    <div className={`catalog-browser${multiple ? ' with-index' : ''}`}>
-      <div className="catalog-deck">
-        <div className="catalog-stack">
-          <AnimatePresence initial={false}>
-            {stackLayers.slice(0, count).map((_, layer) => {
-              const product = products[indexAt(position + layer)]
-              return (
-                <Product
-                  key={position + layer}
-                  product={product}
-                  layer={layer}
-                  selected={items.includes(product.sku)}
-                  toggle={toggle}
-                  reducedMotion={reducedMotion}
-                />
-              )
-            })}
-          </AnimatePresence>
-          {multiple && (
-            <RippleButton
-              className="catalog-photo-action"
-              aria-label={c.advanceCard}
-              tabIndex={-1}
-              onClick={() => move(1)}
-            />
-          )}
-        </div>
+    <>
+      <div className="catalog-stack">
+        <AnimatePresence initial={false}>
+          {stackLayers.slice(0, count).map((_, layer) => {
+            const product = products[indexAt(position + layer)]
+            return (
+              <Product
+                key={position + layer}
+                product={product}
+                layer={layer}
+                selected={items.includes(product.sku)}
+                toggle={toggle}
+                reducedMotion={reducedMotion}
+              />
+            )
+          })}
+        </AnimatePresence>
         {multiple && (
-          <div className="catalog-controls" role="group" aria-label={c.models}>
-            <Button
-              variant="frame"
-              icon={ArrowLeft}
-              aria-label={c.previousModel}
-              onClick={() => move(-1)}
-            />
-            <span className="catalog-position" aria-live="polite" aria-atomic="true">
-              <span className="sr-only">{activeProduct.name}, {activeProduct.sku}, </span>
-              {activeIndex + 1} / {count}
-            </span>
-            <Button
-              variant="frame"
-              icon={ArrowRight}
-              aria-label={c.nextModel}
-              onClick={() => move(1)}
-            />
-          </div>
+          <RippleButton
+            className="catalog-photo-action"
+            aria-label={c.advanceCard}
+            tabIndex={-1}
+            onClick={() => move(1)}
+          />
         )}
       </div>
       {multiple && (
-        <div className="catalog-index">
-          <h4>{c.models}</h4>
-          <ul className="model-list" ref={indexList}>
-            {products.map((product, index) => (
-              <li key={product.sku}>
-                <RippleButton
-                  className="model-option"
-                  aria-current={index === activeIndex ? 'true' : undefined}
-                  onClick={() => move(index - activeIndex)}
-                >
-                  <span>
-                    <strong>{product.name}</strong>
-                    <small>{product.specs.join(' · ')}</small>
-                  </span>
-                  <code>{product.sku}</code>
-                </RippleButton>
-              </li>
-            ))}
-          </ul>
+        <div className="catalog-controls" role="group" aria-label={c.models}>
+          <Button
+            variant="frame"
+            icon={ArrowLeft}
+            aria-label={c.previousModel}
+            onClick={() => move(-1)}
+          />
+          <div className="field model-picker">
+            <select
+              aria-label={c.model}
+              value={activeIndex}
+              onChange={(event) => move(Number(event.target.value) - activeIndex, true)}
+            >
+              {products.map((product, index) => (
+                <option key={product.sku} value={index}>
+                  {product.sku}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={15} aria-hidden />
+          </div>
+          <Button
+            variant="frame"
+            icon={ArrowRight}
+            aria-label={c.nextModel}
+            onClick={() => move(1)}
+          />
+          <span className="sr-only" aria-live="polite" aria-atomic="true">
+            {activeProduct.name}, {activeProduct.sku}, {activeIndex + 1} / {count}
+          </span>
         </div>
       )}
-    </div>
+    </>
   )
 }
 
@@ -257,7 +233,7 @@ export function Catalog({ items, toggle, open }) {
         </div>
       )}
       {results.length ? (
-        <div className="catalog-groups">
+        <div className="catalog-groups" role="region" aria-label={c.title} tabIndex={0}>
           {groups.filter(({ products }) => products.length).map(({ id, title, products }) => (
             <section key={id} aria-labelledby={`catalog-group-${id}`}>
               <h3 id={`catalog-group-${id}`}>{title}</h3>

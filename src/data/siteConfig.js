@@ -286,6 +286,7 @@ export const siteConfig = {
     add: 'Добавить в запрос КП',
     selected: 'В запросе КП',
     models: 'Модели',
+    model: 'Выбрать модель',
     previousModel: 'Предыдущая модель',
     nextModel: 'Следующая модель',
     advanceCard: 'Показать следующую модель',
