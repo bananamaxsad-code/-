@@ -16,7 +16,7 @@ function simpleThread(canvas) {
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
   }
 
-  function draw(line, regions, scroll, active) {
+  function draw(line, regions, active) {
     const ink = ctx.createLinearGradient(0, 0, 0, height)
     let end = 0
     for (const section of regions) {
@@ -40,7 +40,7 @@ function simpleThread(canvas) {
     ctx.lineWidth = thickness * 0.76
     ctx.strokeStyle = '#f5f4f0'
     ctx.stroke()
-    ctx.lineDashOffset = scroll * 0.24
+    ctx.lineDashOffset = 0
     ctx.setLineDash([thickness * 0.63, thickness * 0.73])
     ctx.lineWidth = thickness * 0.78
     ctx.strokeStyle = '#b8b8b5'

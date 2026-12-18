@@ -27,7 +27,7 @@ test('Уникальные артикулы, прайс и доступност�
     if (url.startsWith('/')) await access('public' + url)
   }
 })
-test('Нить соединяет верх экрана с курсором без петель и сохраняет концы при прокрутке', () => {
+test('Нить изгибается от верхнего крепления к курсору без петель', () => {
   for (const segments of [96, 320]) {
     const line = new Float32Array((segments + 1) * 4)
     const anchor = 750
@@ -38,15 +38,14 @@ test('Нить соединяет верх экрана с курсором бе
       [12, 810],
       [920, 777],
     ]) {
-      for (const scroll of [0, 300, 1480, 4700]) {
-        traceThread(line, { x, y, anchor, header: 82, scroll, drift: 12, amplitude: 38 })
-        assert.deepEqual([...line.slice(0, 2)], [anchor, -6])
-        assert.deepEqual([...line.slice(-4, -2)], [x, y])
-        assert.ok(line.every(Number.isFinite))
-        for (let j = 4; j < line.length; j += 4) {
-          assert.ok(line[j + 1] > line[j - 3])
-          assert.ok(line[j + 3] > line[j - 1])
-        }
+      traceThread(line, { x, y, anchor, header: 82 })
+      assert.deepEqual([...line.slice(0, 2)], [anchor, -6])
+      assert.deepEqual([...line.slice(-4, -2)], [x, y])
+      assert.ok(line.every(Number.isFinite))
+      for (let j = 4; j < line.length; j += 4) {
+        assert.ok((line[j] - line[j - 4]) * (x - anchor) >= 0)
+        assert.ok(line[j + 1] > line[j - 3])
+        assert.ok(line[j + 3] > line[j - 1])
       }
     }
   }

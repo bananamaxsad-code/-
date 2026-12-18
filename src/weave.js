@@ -17,7 +17,7 @@ import {
 // касательной, чтобы нить не сплющивалась даже при резком изгибе.
 const vertexShader = `
 uniform sampler2D line;
-uniform float radius, feed;
+uniform float radius;
 varying vec2 textile;
 varying vec3 side;
 varying vec2 screenPoint;
@@ -31,7 +31,7 @@ void main() {
   vec3 across = normalize(vec3(axis.y,-axis.x,0.));
   float angle = uv.y*6.2831853;
   side = across*sin(angle)+cross(across,axis)*cos(angle);
-  textile = vec2((center.w + feed)/radius,angle);
+  textile = vec2(center.w/radius,angle);
   float twist = textile.x*1.62+angle*3.;
   float relief = .96+.079*cos(twist)-.021*cos(2.*twist);
   float taper = 1.-.55*smoothstep(.96,1.,uv.x);
@@ -87,7 +87,6 @@ export function weave(canvas, context) {
     line: { value: texture },
     radius: { value: 6 },
     strength: { value: 0 },
-    feed: { value: 0 },
     bands: { value: Array.from({ length: 4 }, () => new Vector2()) },
   }
   // Меняется ось трубки в текстуре, сама сетка создаётся один раз.
@@ -107,7 +106,7 @@ export function weave(canvas, context) {
     uniforms.radius.value = Math.min(7.5, Math.max(4.8, width * 0.0046))
   }
 
-  function draw(points, regions, scroll, active) {
+  function draw(points, regions, active) {
     regions.forEach((section, index) => {
       const bounds = section.getBoundingClientRect()
       uniforms.bands.value[index].set(bounds.top, bounds.bottom)
@@ -115,7 +114,6 @@ export function weave(canvas, context) {
     line.set(points)
     texture.needsUpdate = true
     uniforms.strength.value = active ? 1 : 0.83
-    uniforms.feed.value = scroll * 0.24
     renderer.render(scene, camera)
   }
 
