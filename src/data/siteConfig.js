@@ -237,7 +237,7 @@ export const siteConfig = {
   },
   // Длительность заставки в миллисекундах и первый кадр для устройств без WebGL.
   entrance: {
-    duration: 2450,
+    duration: 3080,
     poster: '/images/black-hole.webp',
     portraitPoster: '/images/black-hole-portrait.webp',
   },

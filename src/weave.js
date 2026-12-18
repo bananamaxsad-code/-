@@ -214,11 +214,7 @@ export function weave(canvas, context) {
   function paint(now) {
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
-    if (
-      !strands.length ||
-      (document.body.classList.contains('entering') &&
-        getComputedStyle(document.getElementById('root')).opacity === '0')
-    ) {
+    if (!strands.length || document.body.classList.contains('entering')) {
       frame = requestAnimationFrame(paint)
       return
     }

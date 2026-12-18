@@ -2,20 +2,30 @@
   min-height: 100dvh;
   background: #000;
 }
-.space,
-.skip-flight {
+.space {
+  z-index: 20;
   position: fixed;
   inset: 0;
   overflow: hidden;
   background: #000;
+  pointer-events: none;
+  animation: arrival var(--flight) linear both;
 }
 .accretion {
   position: absolute;
   inset: 0;
+  background-image: var(--disk-image);
   background-position: center;
   background-size: auto 100%;
   background-repeat: no-repeat;
-  animation: approach var(--flight) linear both;
+  animation: approach var(--flight) cubic-bezier(0.35, 0, 0.25, 1) both;
+}
+.accretion::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #000;
+  animation: dim-disk var(--flight) both;
 }
 .accretion canvas {
   width: 100%;
@@ -26,10 +36,58 @@
 .accretion canvas.lit {
   opacity: 1;
 }
+.fragment-field {
+  position: absolute;
+  inset: 0;
+  perspective: 1300px;
+  perspective-origin: center 49%;
+}
+.disk-splinter {
+  position: absolute;
+  left: 50%;
+  top: 49%;
+  opacity: 0;
+  background: linear-gradient(110deg, #525761, #dddeda 68%, #a6a8a5);
+  clip-path: polygon(0 60%, 73% 0, 100% 90%, 30% 100%);
+}
+.page-fragment {
+  position: absolute;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.fragment-face,
+.fragment-glow {
+  position: absolute;
+  inset: 0;
+}
+.fragment-face {
+  contain: paint;
+}
+.fragment-page {
+  position: absolute;
+  overflow: clip;
+  background: var(--paper);
+}
+/* Копия уже собрана, а анимации прокрутки действуют на саму страницу. */
+.fragment-page .section > .layer {
+  opacity: 1 !important;
+  transform: none !important;
+}
+.fragment-glow {
+  background-image: linear-gradient(132deg, #c0c4c759, transparent 37%, #0008), var(--disk-image);
+  background-size: cover, 310%;
+  box-shadow: inset 0 0 0 1px #e4e6ed52;
+}
 .skip-flight {
-  z-index: 20;
+  z-index: 21;
+  position: fixed;
+  inset: 0;
   background: transparent;
   cursor: pointer;
+}
+.skip-flight:focus-visible span {
+  outline: 1px solid currentColor;
+  outline-offset: 6px;
 }
 .skip-flight span {
   position: absolute;
@@ -43,77 +101,50 @@
   text-shadow: 0 1px 5px #000;
   animation: skip-fade var(--flight) both;
 }
-.entering #root {
-  position: relative;
-  z-index: 1;
-  background: var(--paper);
-  height: 100dvh;
-  overflow: clip;
-  animation: page-flight var(--flight) linear both;
+.thread,
+.cookies {
+  transition: opacity 0.35s ease;
 }
-.entering .showcase {
-  animation: glide var(--flight) both;
+.entering .thread,
+.entering .cookies {
+  opacity: 0;
 }
 
 @keyframes approach {
   0% {
-    transform: scale(1.015) rotate(-1deg);
-    animation-timing-function: ease-in;
-  }
-  52% {
-    transform: scale(1.15) rotate(0deg);
-    animation-timing-function: cubic-bezier(0.49, 0, 0.62, 1);
+    transform: scale(1.025) rotate(-1deg);
   }
   100% {
-    transform: scale(2.6) rotate(6deg);
+    transform: scale(1.55) rotate(5deg);
+  }
+}
+@keyframes dim-disk {
+  0%,
+  25% {
+    opacity: 0;
+  }
+  79%,
+  100% {
+    opacity: 0.84;
   }
 }
 @keyframes skip-fade {
   0%,
-  46% {
-    opacity: 0.8;
+  76% {
+    opacity: 0.85;
   }
-  65%,
+  94%,
   100% {
     opacity: 0;
   }
 }
-/* Вылетает сам интерфейс. Начало траектории немного выше переднего края диска. */
-@keyframes page-flight {
+@keyframes arrival {
   0%,
-  41% {
+  90% {
+    opacity: 1;
+  }
+  100% {
     opacity: 0;
-    border-radius: 48%;
-    transform: translateY(-7vh) perspective(1200px) translateZ(-18000px) rotateX(17deg) rotateZ(-9deg);
-    animation-timing-function: ease-out;
-  }
-  54% {
-    opacity: 0.9;
-    border-radius: 36%;
-    transform: translateY(-6vh) perspective(1200px) translateZ(-5300px) rotateX(12deg) rotateZ(-6deg);
-    animation-timing-function: cubic-bezier(0.16, 0.35, 0.4, 0.9);
-  }
-  71% {
-    opacity: 1;
-    border-radius: 8%;
-    transform: translateY(-2vh) perspective(1200px) translateZ(-1040px) rotateX(5deg) rotateZ(-2deg);
-    animation-timing-function: cubic-bezier(0.15, 0.55, 0.4, 1);
-  }
-  99%,
-  100% {
-    opacity: 1;
-    border-radius: 0;
-    transform: translateY(0) perspective(1200px) translateZ(0) rotateX(0) rotateZ(0);
-  }
-}
-@keyframes glide {
-  0%,
-  48% {
-    transform: translate(-13%, 3%) scale(0.78);
-  }
-  96%,
-  100% {
-    transform: none;
   }
 }
 @media (max-aspect-ratio: 351/284) {
