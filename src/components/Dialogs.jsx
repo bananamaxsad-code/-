@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Download, X } from 'lucide-react'
 import { Button } from './UI'
 import { siteConfig as site } from '../data/siteConfig'
 import { errorsFor, makeCsv, summary, productLine, getProduct } from '../domain'
+import { playSound } from '../sound'
 const { forms: f, actions, catalog, documents, cookies: c } = site
 
 export function Dialog({ title, close, children }) {
@@ -58,6 +59,7 @@ function Price({ quote }) {
         className="btn solid"
         href={catalog.priceUrl || 'data:text/csv;charset=utf-8,' + encodeURIComponent(makeCsv())}
         download={catalog.priceUrl ? true : catalog.priceFile}
+        onClick={() => playSound()}
       >
         {f.download}
         <Download size={18} />
@@ -205,6 +207,7 @@ export function LeadDialog({ type, close, quote, complete, ...props }) {
           type={type}
           {...props}
           success={() => {
+            playSound('success')
             setDone(true)
             complete(type)
           }}

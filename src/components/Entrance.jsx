@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { ArrowRight } from 'lucide-react'
 import { siteConfig } from '../data/siteConfig'
 import { assembleHero } from '../entranceFragments'
+import { playSound } from '../sound'
 
 const { entrance, actions } = siteConfig
 const reducedMotion = '(prefers-reduced-motion: reduce)'
@@ -149,7 +150,14 @@ export function Entrance() {
         {!light && <canvas className="ribbons" ref={ribbons} />}
       </div>
       {!light && (
-        <button type="button" className="skip-flight" onClick={() => setVisible(false)}>
+        <button
+          type="button"
+          className="skip-flight"
+          onClick={() => {
+            playSound('transition')
+            setVisible(false)
+          }}
+        >
           <span>
             {actions.skip}
             <ArrowRight size={16} />

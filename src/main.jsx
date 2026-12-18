@@ -10,11 +10,12 @@ import { FactoryInfo, Contacts, Documents, Footer } from './components/Company'
 import { LeadDialog, Legal, Cookies } from './components/Dialogs'
 import { Entrance } from './components/Entrance'
 import { FlowerBackdrop } from './components/FlowerBackdrop'
+import { playSound } from './sound'
 
 const key = siteConfig.cookies.key
 function App() {
-  const [dialog, open] = useState(null)
-  const [documentId, legal] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  const [documentId, setDocumentId] = useState(null)
   const [items, setItems] = useState([])
   const [order, setOrder] = useState(null)
   const [cookies, setCookies] = useState(() => {
@@ -25,8 +26,18 @@ function App() {
     }
   })
   const [settings, setSettings] = useState(false)
-  const toggle = (sku) =>
+  function toggle(sku) {
+    playSound()
     setItems((prev) => (prev.includes(sku) ? prev.filter((item) => item !== sku) : [...prev, sku]))
+  }
+  function open(type) {
+    playSound(type ? 'transition' : 'close')
+    setDialog(type)
+  }
+  function legal(id) {
+    playSound(id ? 'transition' : 'close')
+    setDocumentId(id)
+  }
   function choose(value) {
     setCookies(value)
     setSettings(false)
@@ -61,7 +72,13 @@ function App() {
         <Documents open={open} legal={legal} />
         <Contacts open={open} allowMap={cookies === 'all'} />
       </main>
-      <Footer legal={legal} settings={() => setSettings(true)} />
+      <Footer
+        legal={legal}
+        settings={() => {
+          playSound('transition')
+          setSettings(true)
+        }}
+      />
       {dialog && (
         <LeadDialog
           key={dialog}

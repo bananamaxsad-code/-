@@ -1,15 +1,35 @@
-import { useRef } from 'react'
-import { ArrowUpRight } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { ArrowUpRight, Volume2, VolumeX } from 'lucide-react'
 import { siteConfig as site } from '../data/siteConfig'
+import { playAnchorSound, setSoundsEnabled, soundsEnabled } from '../sound'
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
 
 export function Brand() {
   return (
-    <a className="brand inline-flex items-center" href="#home">
+    <a className="brand inline-flex items-center" href="#home" onClick={playAnchorSound}>
       <img src="/mark.svg" width="48" height="44" alt="" />
       {site.company.brand}
     </a>
+  )
+}
+export function SoundToggle() {
+  const [enabled, setEnabled] = useState(soundsEnabled)
+  const Icon = enabled ? Volume2 : VolumeX
+  return (
+    <button
+      type="button"
+      className="sound-toggle"
+      aria-label={site.actions.sound}
+      aria-pressed={enabled}
+      title={enabled ? site.actions.muteSound : site.actions.enableSound}
+      onClick={() => {
+        setSoundsEnabled(!enabled)
+        setEnabled(!enabled)
+      }}
+    >
+      <Icon size={18} aria-hidden="true" />
+    </button>
   )
 }
 export function RippleButton({ children, className = '', onClick, ...props }) {

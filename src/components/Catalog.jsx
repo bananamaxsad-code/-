@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronDown, Plus, RotateCcw, Send } from
 import { siteConfig as site } from '../data/siteConfig'
 import { Button, Heading, Section, ProductImage, RippleButton } from './UI'
 import { calculate, format, stock, price } from '../domain'
+import { playSound } from '../sound'
 const { catalog: c, calculator: calc } = site
 const options = {
   count: [c.thread, Object.fromEntries(c.threads.map((n) => [n, c.threadText(n)]))],
@@ -77,6 +78,7 @@ function ProductDeck({ products, items, toggle }) {
   const activeProduct = products[activeIndex]
 
   function move(offset) {
+    playSound()
     setPosition((previous) => previous + offset)
   }
 
@@ -138,7 +140,11 @@ function ProductDeck({ products, items, toggle }) {
 }
 
 export function Catalog({ items, toggle, open }) {
-  const [filter, update] = useState({})
+  const [filter, setFilter] = useState({})
+  function update(next) {
+    playSound()
+    setFilter(next)
+  }
   const results = site.products.filter((p) =>
     Object.entries(filter).every(([key, v]) => !v || p[key] === v),
   )

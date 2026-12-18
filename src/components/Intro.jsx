@@ -13,9 +13,10 @@ import {
   Truck,
   X,
 } from 'lucide-react'
-import { Brand, Button, Eyebrow, ProductImage, RippleButton } from './UI'
+import { Brand, Button, Eyebrow, ProductImage, RippleButton, SoundToggle } from './UI'
 import { siteConfig as site } from '../data/siteConfig'
 import { tel, serial, getProduct } from '../domain'
+import { playAnchorSound, playSound } from '../sound'
 const { company, hero, actions } = site
 
 export function Header({ open }) {
@@ -33,7 +34,14 @@ export function Header({ open }) {
     }
   }, [])
   const links = site.nav.map(([id, text]) => (
-    <a href={'#' + id} key={id} onClick={() => setPanel(null)}>
+    <a
+      href={'#' + id}
+      key={id}
+      onClick={(event) => {
+        setPanel(null)
+        playAnchorSound(event)
+      }}
+    >
       {text}
     </a>
   ))
@@ -46,6 +54,11 @@ export function Header({ open }) {
     setPanel(null)
     open('callback')
   }
+  function togglePanel(name) {
+    const closing = panel === name
+    setPanel(closing ? null : name)
+    playSound(closing ? 'close' : 'transition')
+  }
   return (
     <header ref={bar}>
       <div className="wrap topbar flex items-center justify-between">
@@ -55,7 +68,7 @@ export function Header({ open }) {
           <div className="header-phones relative">
             <button
               className="flex items-center gap-1"
-              onClick={() => setPanel(panel === 'tel' ? null : 'tel')}
+              onClick={() => togglePanel('tel')}
               aria-expanded={panel === 'tel'}
               aria-label={actions.phones}
             >
@@ -64,13 +77,14 @@ export function Header({ open }) {
             {panel === 'tel' && <div className="phone-list">{phones}</div>}
           </div>
           <span className="hours">{company.hours}</span>
+          <SoundToggle />
           <RippleButton className="callback flex items-center justify-center gap-2" onClick={callback}>
             <Phone size={15} />
             {actions.callback}
           </RippleButton>
           <button
             className="menu-toggle"
-            onClick={() => setPanel(panel === 'nav' ? null : 'nav')}
+            onClick={() => togglePanel('nav')}
             aria-label={panel === 'nav' ? actions.close : actions.menu}
             aria-expanded={panel === 'nav'}
           >
@@ -97,7 +111,10 @@ function Showcase() {
   const gesture = useRef(null)
   const n = hero.slides.length
   const item = getProduct(hero.slides[index])
-  const change = (offset) => show((i) => (i + offset + n) % n)
+  function change(offset) {
+    playSound()
+    show((i) => (i + offset + n) % n)
+  }
   return (
     <div className="showcase" aria-live="polite">
       <svg className="absolute" width="0" height="0" aria-hidden>

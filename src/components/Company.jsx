@@ -14,6 +14,7 @@ import {
 import { Button, Brand, Section, Heading } from './UI'
 import { siteConfig as site } from '../data/siteConfig'
 import { serial, tel } from '../domain'
+import { playAnchorSound } from '../sound'
 const { company, quality: q, samples, process: steps, actions, documents: docs, contacts } = site
 const advantageIcons = [Factory, Clock3, UserRound, HandCoins]
 
@@ -213,7 +214,7 @@ export function Footer({ legal, settings }) {
         <div className="flex flex-wrap gap-6 items-center justify-between">
           <Brand />
           <span>{company.description}</span>
-          <a href="#home" className="up flex gap-2 items-center">
+          <a href="#home" className="up flex gap-2 items-center" onClick={playAnchorSound}>
             {actions.up}
             <ArrowUp size={18} />
           </a>

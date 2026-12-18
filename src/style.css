@@ -235,6 +235,22 @@ footer button:hover {
 .header-actions {
   gap: clamp(13px, 1.25vw, 24px);
 }
+.sound-toggle {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 42px;
+  flex: none;
+  border: 1px solid #474747;
+  border-radius: 6px;
+  color: #bbb;
+}
+.sound-toggle[aria-pressed='true'],
+.sound-toggle:hover {
+  color: #fff;
+  border-color: #858585;
+  background: #16181d;
+}
 .header-phones button {
   font-weight: 550;
   font-size: 15px;
@@ -617,7 +633,11 @@ h1 span {
     display: none;
   }
   .header-actions {
-    gap: 14px;
+    gap: 9px;
+  }
+  .sound-toggle {
+    width: 34px;
+    height: 38px;
   }
   .topbar {
     gap: 8px;
@@ -765,7 +785,7 @@ h1 span {
     width: 29px;
   }
   .header-actions {
-    gap: 11px;
+    gap: 7px;
   }
   .callback svg {
     display: none;
