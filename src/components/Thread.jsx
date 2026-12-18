@@ -1,56 +1,114 @@
 import { useEffect, useRef } from 'react'
-import { trackThread } from '../threadMotion'
+import { bendWeight, edgePath, heroPaths, watchThreads } from '../threadMotion'
 
-// Светло-серая кромка отделяет белые волокна от светлого фона.
+// Облегчённая версия тех же траекторий для устройств без WebGL.
+function samplePath(points, segments) {
+  return Array.from({ length: segments + 1 }, (_, step) => {
+    const position = (step / segments) * (points.length - 1)
+    const index = Math.min(points.length - 2, Math.floor(position))
+    const [a, b, c, d] = [-1, 0, 1, 2].map(
+      (offset) => points[Math.max(0, Math.min(points.length - 1, index + offset))],
+    )
+    const t = position - index
+    return b.map((coordinate, axis) => {
+      const start = (c[axis] - a[axis]) * 0.5
+      const end = (d[axis] - coordinate) * 0.5
+      const delta = c[axis] - coordinate
+      return (
+        coordinate + t * (start + t * (3 * delta - 2 * start - end + t * (start + end - 2 * delta)))
+      )
+    })
+  })
+}
+
 function simpleThread(canvas) {
   const ctx = canvas.getContext('2d')
-  const segments = 96
-  let width, height, thickness
-  function resize(w, h) {
-    width = w
-    height = h
-    thickness = w < 768 ? 7 : 10
-    const ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(760000 / (w * h)))
-    canvas.width = Math.round(w * ratio)
-    canvas.height = Math.round(h * ratio)
-    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
+  const segments = 128
+  let width, height, strands
+  const line = new Float32Array((segments + 1) * 2)
+
+  function resize(box) {
+    width = box.width
+    height = box.height
+    // В колонке оставляем заголовку и кнопкам спокойный фон.
+    const showcase = width < 768 ? document.querySelector('.showcase').getBoundingClientRect() : null
+    const heroTop = showcase ? showcase.top + scrollY : box.heroTop
+    const heroHeight = showcase?.height ?? box.heroHeight
+    const ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(760000 / (width * height)))
+    canvas.width = Math.round(width * ratio)
+    canvas.height = Math.round(height * ratio)
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0)
+    strands = heroPaths.map((path, index) => ({
+      rest: samplePath(
+        path.map(([x, y]) => [x * width, heroTop + y * heroHeight]),
+        segments,
+      ),
+      edge: samplePath(
+        edgePath.map(([x, y]) => [(index ? 1 - x : x) * width, y * height]),
+        segments,
+      ),
+      thickness: Math.min(23, Math.max(6, width * 0.012)) * (index ? 0.7 : 1),
+    }))
   }
 
-  function draw(line, regions, active) {
-    const ink = ctx.createLinearGradient(0, 0, 0, height)
+  function draw(shift, page, regions, pointer) {
+    const base = ctx.createLinearGradient(0, 0, 0, height)
+    const highlight = ctx.createLinearGradient(0, 0, 0, height)
+    const lightBase = 'rgba(24,24,24,' + page * 0.32 + ')'
+    const lightHighlight = 'rgba(120,120,125,' + page * 0.22 + ')'
     let end = 0
+    base.addColorStop(0, lightBase)
+    highlight.addColorStop(0, lightHighlight)
     for (const section of regions) {
       const { top, bottom } = section.getBoundingClientRect()
       if (bottom <= end || top >= height) continue
       const from = Math.max(end, top) / height
       end = Math.min(height, bottom)
-      ink.addColorStop(from, '#8b8b8b')
-      ink.addColorStop(from, '#c2c2c2')
-      ink.addColorStop(end / height, '#c2c2c2')
-      ink.addColorStop(end / height, '#8b8b8b')
+      for (const [ink, dark, light] of [
+        [base, '#28282b', lightBase],
+        [highlight, '#69696d', lightHighlight],
+      ]) {
+        ink.addColorStop(from, light)
+        ink.addColorStop(from, dark)
+        ink.addColorStop(end / height, dark)
+        ink.addColorStop(end / height, light)
+      }
     }
     ctx.clearRect(0, 0, width, height)
-    ctx.beginPath()
-    for (let i = 0; i <= segments; i++) ctx.lineTo(line[i * 4], line[i * 4 + 1])
-    ctx.globalAlpha = active ? 0.96 : 0.82
-    ctx.strokeStyle = ink
-    ctx.lineWidth = thickness
-    ctx.setLineDash([])
-    ctx.stroke()
-    ctx.lineWidth = thickness * 0.76
-    ctx.strokeStyle = '#f5f4f0'
-    ctx.stroke()
-    ctx.lineDashOffset = 0
-    ctx.setLineDash([thickness * 0.63, thickness * 0.73])
-    ctx.lineWidth = thickness * 0.78
-    ctx.strokeStyle = '#b8b8b5'
-    ctx.stroke()
-    ctx.lineDashOffset += thickness * 0.18
-    ctx.lineWidth = thickness * 0.56
-    ctx.strokeStyle = '#ffffff'
-    ctx.stroke()
+    ctx.lineJoin = 'round'
+    for (const [index, { rest, edge, thickness }] of strands.entries()) {
+      const stroke = thickness * (1 - 0.32 * page)
+      for (let i = 0; i <= segments; i++) {
+        const [rx, ry] = rest[i]
+        const [ex, ey] = edge[i]
+        let x =
+          rx * (1 - page) +
+          (ex + width * 0.043 * Math.sin(shift * 0.003 + index * 3 + (i / segments) * 4)) * page
+        let y = (ry - shift) * (1 - page) + ey * page
+        if (!index && pointer) {
+          const dx = pointer.x - x
+          const dy = pointer.y - y
+          const weight = bendWeight(dx, dy)
+          x += dx * weight
+          y += dy * weight
+        }
+        line[2 * i] = x
+        line[2 * i + 1] = y
+      }
+
+      ctx.beginPath()
+      for (let i = 0; i <= segments; i++) ctx.lineTo(line[2 * i], line[2 * i + 1])
+      ctx.lineWidth = stroke
+      ctx.setLineDash([])
+      ctx.strokeStyle = base
+      ctx.stroke()
+      ctx.lineWidth = stroke * 0.38
+      ctx.setLineDash([stroke * 1.15, stroke * 0.48])
+      ctx.strokeStyle = highlight
+      ctx.stroke()
+    }
   }
-  return { segments, resize, draw }
+  return { resize, draw }
 }
 
 export default function Thread() {
@@ -66,10 +124,9 @@ export default function Thread() {
       cleanup?.()
       cleanup = undefined
       container.replaceChildren()
-      if (reduced.matches) return
       let canvas = document.createElement('canvas')
       let renderer
-      if (!light.matches) {
+      if (!light.matches && !reduced.matches) {
         try {
           const { weave } = await import('../weave')
           if (id !== version) return
@@ -85,7 +142,7 @@ export default function Thread() {
         }
       }
       container.append(canvas)
-      cleanup = trackThread(container, renderer ?? simpleThread(canvas))
+      cleanup = watchThreads(container, renderer ?? simpleThread(canvas), reduced.matches)
     }
     init()
     light.addEventListener('change', init)

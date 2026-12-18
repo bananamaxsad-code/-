@@ -2,6 +2,7 @@ import {
   CatmullRomCurve3,
   DataTexture,
   FloatType,
+  MathUtils,
   Mesh,
   OrthographicCamera,
   RGBAFormat,
@@ -12,6 +13,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { bendWeight, edgePath, heroPaths } from './threadMotion'
 
 // Каждое кольцо трубы следует за осью нити. Разворачиваем его поперёк
 // касательной, чтобы нить не сплющивалась даже при резком изгибе.
@@ -34,15 +36,14 @@ void main() {
   textile = vec2(center.w/radius,angle);
   float twist = textile.x*1.62+angle*3.;
   float relief = .96+.079*cos(twist)-.021*cos(2.*twist);
-  float taper = 1.-.55*smoothstep(.96,1.,uv.x);
-  vec3 p = center.xyz + radius*relief*side*taper;
+  vec3 p = center.xyz + radius*relief*side;
   screenPoint=p.xy;
   gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`
 
 const fragmentShader = `
-uniform vec2 bands[4];
-uniform float strength;
+uniform vec2 bands[3];
+uniform float page, secondary, width;
 varying vec2 textile;
 varying vec3 side;
 varying vec2 screenPoint;
@@ -53,7 +54,7 @@ float hash(vec2 p) {
 }
 void main() {
   float dark=0.;
-  for(int i=0;i<4;i++) {
+  for(int i=0;i<3;i++) {
     dark=max(dark,step(bands[i].x,screenPoint.y)*step(screenPoint.y,bands[i].y));
   }
   float along=textile.x;
@@ -68,60 +69,118 @@ void main() {
   vec3 key=normalize(vec3(-.28,-.83,.57));
   float diffuse=max(0.,dot(N,key));
   float silk=pow(max(0.,dot(N,normalize(vec3(.27,-.58,.8)))),14.);
-  float fiber = clamp(.46 + .67*diffuse + .28*silk - .16*seam + .035*(fluff-.5), .3, 1.);
-  float rim = smoothstep(.52,.96,abs(side.z));
-  vec3 white = mix(vec3(mix(.48,.63,dark)), vec3(.9,.9,.88), rim);
-  gl_FragColor=vec4(white * (.68 + .38*fiber) * grain, strength*.96);
+  float edge=pow(1.-abs(N.z),2.)*(.43+.57*diffuse);
+  float light=(.067+.22*diffuse+.21*silk+.55*edge)*(1.-.68*seam)*grain*(.72+fluff*.6);
+  vec3 charcoal=vec3(.04+light*.31);
+  vec3 lit=vec3(.012)+light*vec3(.94,.968,1.);
+  float margin=min(screenPoint.x,width-screenPoint.x);
+  float alpha=mix(.92,.17,smoothstep(16.,85.,margin));
+  alpha=mix(alpha*page, .94-.16*secondary,dark);
+  gl_FragColor=vec4(mix(charcoal,lit,dark),alpha);
 }`
 
-const rings = 320
+const rings = 384
+
+function createStrand(path, secondary, box, uniforms) {
+  const { width, height } = box
+  const curve = new CatmullRomCurve3(
+    path.map(([x, y, z]) => new Vector3(x * width, box.heroTop + y * box.heroHeight, z)),
+  )
+  const edgeCurve = new CatmullRomCurve3(
+    edgePath.map(([x, y]) => new Vector3((secondary ? 1 - x : x) * width, y * height, 0)),
+  )
+  const rest = curve.getSpacedPoints(rings)
+  const edge = edgeCurve.getSpacedPoints(rings)
+  const radius = Math.min(15, width * 0.0089) * (secondary ? 0.7 : 1)
+  const line = new Float32Array((rings + 1) * 4)
+  const texture = new DataTexture(line, rings + 1, 1, RGBAFormat, FloatType)
+  const material = new ShaderMaterial({
+    uniforms: {
+      ...uniforms,
+      line: { value: texture },
+      secondary: { value: secondary },
+      radius: { value: radius },
+    },
+    vertexShader,
+    fragmentShader,
+    transparent: true,
+    depthWrite: false,
+  })
+  const mesh = new Mesh(new TubeGeometry(curve, rings, radius, 24, false), material)
+  mesh.frustumCulled = false
+
+  function update(shift, page, pointer) {
+    material.uniforms.radius.value = radius * (1 - 0.32 * page)
+    for (let i = 0; i <= rings; i++) {
+      const t = i / rings
+      const base = rest[i],
+        side = edge[i]
+      line[4 * i] =
+        MathUtils.lerp(base.x, side.x, page) +
+        width * 0.043 * page * Math.sin(shift * 0.003 + secondary * 3 + t * 4)
+      line[4 * i + 1] = MathUtils.lerp(base.y - shift, side.y, page)
+      line[4 * i + 2] = base.z * (1 - page)
+      if (!secondary && pointer) {
+        const dx = pointer.x - line[4 * i]
+        const dy = pointer.y - line[4 * i + 1]
+        const weight = bendWeight(dx, dy)
+        line[4 * i] += dx * weight
+        line[4 * i + 1] += dy * weight
+      }
+    }
+    // Частота скрутки зависит от длины дуги, а не от числа сегментов.
+    for (let j = 4; j < line.length; j += 4) {
+      line[j + 3] =
+        line[j - 1] +
+        Math.hypot(line[j] - line[j - 4], line[j + 1] - line[j - 3], line[j + 2] - line[j - 2])
+    }
+    texture.needsUpdate = true
+  }
+  function dispose() {
+    mesh.geometry.dispose()
+    texture.dispose()
+    material.dispose()
+  }
+  return { mesh, update, dispose }
+}
 
 export function weave(canvas, context) {
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true })
   const scene = new Scene()
   const camera = new OrthographicCamera(0, 1, 0, 1, 0.1, 2000)
   camera.position.z = 700
-  const line = new Float32Array((rings + 1) * 4)
-  const texture = new DataTexture(line, rings + 1, 1, RGBAFormat, FloatType)
   const uniforms = {
-    line: { value: texture },
-    radius: { value: 6 },
-    strength: { value: 0 },
-    bands: { value: Array.from({ length: 4 }, () => new Vector2()) },
+    bands: { value: Array.from({ length: 3 }, () => new Vector2()) },
+    page: { value: 0 },
+    width: { value: 1 },
   }
-  // Меняется ось трубки в текстуре, сама сетка создаётся один раз.
-  const axis = new CatmullRomCurve3([new Vector3(), new Vector3(1, 0, 0), new Vector3(2, 0, 0)])
-  const geometry = new TubeGeometry(axis, rings, 1, 18, false)
-  const material = new ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true })
-  const mesh = new Mesh(geometry, material)
-  mesh.frustumCulled = false
-  scene.add(mesh)
+  let strands = []
 
-  function resize(width, height) {
+  function resize(box) {
     renderer.setPixelRatio(Math.min(1.5, devicePixelRatio))
-    camera.right = width
-    camera.bottom = height
+    renderer.setSize(box.width, box.height, false)
+    camera.right = uniforms.width.value = box.width
+    camera.bottom = box.height
     camera.updateProjectionMatrix()
-    renderer.setSize(width, height, false)
-    uniforms.radius.value = Math.min(7.5, Math.max(4.8, width * 0.0046))
+    scene.clear()
+    strands.forEach((strand) => strand.dispose())
+    strands = heroPaths.map((path, index) => createStrand(path, index, box, uniforms))
+    strands.forEach((strand) => scene.add(strand.mesh))
   }
 
-  function draw(points, regions, active) {
-    regions.forEach((section, index) => {
-      const bounds = section.getBoundingClientRect()
-      uniforms.bands.value[index].set(bounds.top, bounds.bottom)
+  function draw(shift, page, regions, pointer) {
+    regions.forEach((region, index) => {
+      const box = region.getBoundingClientRect()
+      uniforms.bands.value[index].set(box.top, box.bottom)
     })
-    line.set(points)
-    texture.needsUpdate = true
-    uniforms.strength.value = active ? 1 : 0.83
+    uniforms.page.value = page
+    for (const strand of strands) strand.update(shift, page, pointer)
     renderer.render(scene, camera)
   }
 
   function dispose() {
-    geometry.dispose()
-    texture.dispose()
-    material.dispose()
+    strands.forEach((strand) => strand.dispose())
     renderer.dispose()
   }
-  return { segments: rings, resize, draw, dispose }
+  return { resize, draw, dispose }
 }
