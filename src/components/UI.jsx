@@ -1,6 +1,21 @@
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowUpRight } from 'lucide-react'
 import { siteConfig as site } from '../data/siteConfig'
+
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+
+export function usePrefersReducedMotion() {
+  const [reducedMotion, setReducedMotion] = useState(() => matchMedia(reducedMotionQuery).matches)
+  useEffect(() => {
+    const query = matchMedia(reducedMotionQuery)
+    const update = () => setReducedMotion(query.matches)
+    query.addEventListener('change', update)
+    update()
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return reducedMotion
+}
 
 export function Brand() {
   return (
@@ -8,6 +23,44 @@ export function Brand() {
       <img src="/mark.svg" width="48" height="44" alt="" />
       {site.company.brand}
     </a>
+  )
+}
+export function RippleButton({ children, className = '', onClick, ...props }) {
+  const ripple = useRef(null)
+
+  function handleClick(event) {
+    if (!matchMedia(reducedMotionQuery).matches) {
+      const wave = ripple.current
+      const { left, top, width, height } = wave.parentElement.getBoundingClientRect()
+      const x = event.detail ? Math.max(0, Math.min(width, event.clientX - left)) : width / 2
+      const y = event.detail ? Math.max(0, Math.min(height, event.clientY - top)) : height / 2
+      const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y))
+
+      wave.getAnimations().forEach((animation) => animation.cancel())
+      Object.assign(wave.style, {
+        left: `${x - radius}px`,
+        top: `${y - radius}px`,
+        width: `${radius * 2}px`,
+        height: `${radius * 2}px`,
+      })
+      wave.animate(
+        [
+          { transform: 'scale(0)', opacity: 0.34 },
+          { transform: 'scale(1)', opacity: 0 },
+        ],
+        { duration: 520, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      )
+    }
+    onClick?.(event)
+  }
+
+  return (
+    <button type="button" className={`ripple-button ${className}`} onClick={handleClick} {...props}>
+      {children}
+      <span className="button-ripple" aria-hidden="true">
+        <span ref={ripple} />
+      </span>
+    </button>
   )
 }
 export function Button({
@@ -18,10 +71,10 @@ export function Button({
   ...props
 }) {
   return (
-    <button type="button" className={['btn', variant, className].join(' ')} {...props}>
+    <RippleButton className={['btn', variant, className].join(' ')} {...props}>
       {children}
       {Icon && <Icon aria-hidden size={19} strokeWidth={1.8} />}
-    </button>
+    </RippleButton>
   )
 }
 export function Eyebrow({ children }) {

@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { Check, ChevronDown, Plus, RotateCcw, Send } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useIsPresent } from 'framer-motion'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Plus, RotateCcw, Send } from 'lucide-react'
 import { siteConfig as site } from '../data/siteConfig'
-import { Button, Heading, Section, ProductImage } from './UI'
+import { Button, Heading, Section, ProductImage, RippleButton, usePrefersReducedMotion } from './UI'
 import { calculate, format, stock, price } from '../domain'
 const { catalog: c, calculator: calc } = site
 const options = {
@@ -9,6 +10,12 @@ const options = {
   coat: [c.coat, c.coatings],
   color: [c.color, c.colors],
 }
+const stackLayers = [
+  { y: '0%', scale: 1, rotate: 0 },
+  { y: '-5%', scale: 0.9, rotate: -1.6 },
+  { y: '-8%', scale: 0.81, rotate: 1.6 },
+]
+const shuffleDuration = 0.34
 
 function Choices({ value, onChange, optional = false, disabled = false }) {
   return (
@@ -39,48 +46,180 @@ function Choices({ value, onChange, optional = false, disabled = false }) {
     </div>
   )
 }
-function Product({ product: p, selected, toggle }) {
+function Product({ product: p, layer, selected, toggle, reducedMotion }) {
+  const isPresent = useIsPresent()
+  const active = layer === 0 && isPresent
+  const pose = stackLayers[layer]
+  const duration = reducedMotion ? 0 : shuffleDuration
+
   return (
-    <article className="card">
+    <motion.article
+      className="card"
+      data-layer={layer}
+      aria-hidden={!active}
+      style={{ zIndex: stackLayers.length - layer }}
+      initial={reducedMotion ? false : { ...pose, opacity: 0 }}
+      animate={{ ...pose, opacity: 1 }}
+      exit={
+        reducedMotion || layer > 0
+          ? { opacity: 0 }
+          : { y: '52%', scale: 0.94, rotate: 5, opacity: 0, zIndex: 4 }
+      }
+      transition={{ duration, ease: [0.2, 0.75, 0.28, 1], zIndex: { duration: 0 } }}
+    >
       <div className="photo">
         <span className="sku">{p.sku}</span>
         <span className={'stock ' + (p.stock ? 'available' : '')}>{stock(p)}</span>
         <ProductImage product={p} />
       </div>
       <div className="card-body">
-        <h3>{p.name}</h3>
+        <h4>{p.name}</h4>
         <p className="specs">{p.specs.join(' · ')}</p>
         <p className="price">{price(p)}</p>
         <Button
           className="w-full"
           variant={selected ? 'solid' : 'frame'}
           aria-pressed={selected}
+          tabIndex={active ? undefined : -1}
           icon={selected ? Check : Plus}
           onClick={() => toggle(p.sku)}
         >
           {selected ? c.selected : c.add}
         </Button>
       </div>
-    </article>
+    </motion.article>
   )
 }
+
+function ProductDeck({ products, items, toggle }) {
+  const [position, setPosition] = useState(0)
+  const nextShuffle = useRef(0)
+  const indexList = useRef(null)
+  const reducedMotion = usePrefersReducedMotion()
+  const count = products.length
+  const multiple = count > 1
+  const indexAt = (offset) => ((offset % count) + count) % count
+  const activeIndex = indexAt(position)
+  const activeProduct = products[activeIndex]
+
+  useEffect(() => {
+    const list = indexList.current
+    const row = list?.children[activeIndex]
+    if (!row) return
+
+    const top = row.offsetTop
+    const bottom = top + row.offsetHeight
+    if (top < list.scrollTop) list.scrollTop = top
+    else if (bottom > list.scrollTop + list.clientHeight) {
+      list.scrollTop = bottom - list.clientHeight
+    }
+  }, [activeIndex])
+
+  function move(offset) {
+    if (offset === 0 || (!reducedMotion && performance.now() < nextShuffle.current)) return
+    nextShuffle.current = performance.now() + shuffleDuration * 1000
+    setPosition((previous) => previous + offset)
+  }
+
+  return (
+    <div className={`catalog-browser${multiple ? ' with-index' : ''}`}>
+      <div className="catalog-deck">
+        <div className="catalog-stack">
+          <AnimatePresence initial={false}>
+            {stackLayers.slice(0, count).map((_, layer) => {
+              const product = products[indexAt(position + layer)]
+              return (
+                <Product
+                  key={position + layer}
+                  product={product}
+                  layer={layer}
+                  selected={items.includes(product.sku)}
+                  toggle={toggle}
+                  reducedMotion={reducedMotion}
+                />
+              )
+            })}
+          </AnimatePresence>
+          {multiple && (
+            <RippleButton
+              className="catalog-photo-action"
+              aria-label={c.advanceCard}
+              tabIndex={-1}
+              onClick={() => move(1)}
+            />
+          )}
+        </div>
+        {multiple && (
+          <div className="catalog-controls" role="group" aria-label={c.models}>
+            <Button
+              variant="frame"
+              icon={ArrowLeft}
+              aria-label={c.previousModel}
+              onClick={() => move(-1)}
+            />
+            <span className="catalog-position" aria-live="polite" aria-atomic="true">
+              <span className="sr-only">{activeProduct.name}, {activeProduct.sku}, </span>
+              {activeIndex + 1} / {count}
+            </span>
+            <Button
+              variant="frame"
+              icon={ArrowRight}
+              aria-label={c.nextModel}
+              onClick={() => move(1)}
+            />
+          </div>
+        )}
+      </div>
+      {multiple && (
+        <div className="catalog-index">
+          <h4>{c.models}</h4>
+          <ul className="model-list" ref={indexList}>
+            {products.map((product, index) => (
+              <li key={product.sku}>
+                <RippleButton
+                  className="model-option"
+                  aria-current={index === activeIndex ? 'true' : undefined}
+                  onClick={() => move(index - activeIndex)}
+                >
+                  <span>
+                    <strong>{product.name}</strong>
+                    <small>{product.specs.join(' · ')}</small>
+                  </span>
+                  <code>{product.sku}</code>
+                </RippleButton>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Catalog({ items, toggle, open }) {
-  const [filter, setFilter] = useState({})
-  const [limit, setLimit] = useState(c.pageSize)
+  const [filter, update] = useState({})
   const results = site.products.filter((p) =>
     Object.entries(filter).every(([key, v]) => !v || p[key] === v),
   )
-  function update(filters) {
-    setFilter(filters)
-    setLimit(c.pageSize)
-  }
+  const groups = [
+    ...c.threads.map((count) => ({
+      id: count,
+      title: c.threadText(count),
+      products: results.filter((product) => product.count === count),
+    })),
+    {
+      id: site.masks.id,
+      title: site.masks.label,
+      products: results.filter((product) => product.category === site.masks.id),
+    },
+  ]
   return (
     <Section id="catalog">
       <div className="catalog-header">
         <Heading data={c} />
         <div className="tabs flex" role="group" aria-label={c.category}>
           {Object.entries({ '': c.all, ...c.categories }).map(([id, label]) => (
-            <button
+            <RippleButton
               key={id}
               aria-pressed={(filter.category || '') === id}
               onClick={() =>
@@ -88,7 +227,7 @@ export function Catalog({ items, toggle, open }) {
               }
             >
               {label}
-            </button>
+            </RippleButton>
           ))}
         </div>
       </div>
@@ -117,21 +256,22 @@ export function Catalog({ items, toggle, open }) {
           <Button onClick={() => open('quote')}>{site.actions.openQuote}</Button>
         </div>
       )}
-      <div className="cards grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {results.slice(0, limit).map((p) => (
-          <Product key={p.sku} product={p} selected={items.includes(p.sku)} toggle={toggle} />
-        ))}
-      </div>
-      {!results.length && <div className="text-center py-14">{c.empty}</div>}
-      {results.length > limit && (
-        <Button
-          variant="frame"
-          icon={Plus}
-          className="mx-auto mt-8"
-          onClick={() => setLimit(limit + c.pageSize)}
-        >
-          {c.more}
-        </Button>
+      {results.length ? (
+        <div className="catalog-groups">
+          {groups.filter(({ products }) => products.length).map(({ id, title, products }) => (
+            <section key={id} aria-labelledby={`catalog-group-${id}`}>
+              <h3 id={`catalog-group-${id}`}>{title}</h3>
+              <ProductDeck
+                key={products.map((product) => product.sku).join(',')}
+                products={products}
+                items={items}
+                toggle={toggle}
+              />
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="text-center py-14">{c.empty}</div>
       )}
     </Section>
   )

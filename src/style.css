@@ -109,6 +109,24 @@ h3 {
 [data-dark] .eyebrow {
   color: #c6c6c2;
 }
+.ripple-button {
+  position: relative;
+  isolation: isolate;
+}
+.button-ripple {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.button-ripple > span {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+}
 .btn {
   display: flex;
   align-items: center;
@@ -754,6 +772,9 @@ h1 span {
 @media (prefers-reduced-motion: reduce) {
   :root {
     scroll-behavior: auto;
+  }
+  .button-ripple {
+    display: none;
   }
   *,
   *::before,

@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Brand, Button, Eyebrow, ProductImage } from './UI'
+import { Brand, Button, Eyebrow, ProductImage, RippleButton } from './UI'
 import { siteConfig as site } from '../data/siteConfig'
 import { tel, serial, getProduct } from '../domain'
 const { company, hero, actions } = site
@@ -65,10 +65,10 @@ export function Header({ open }) {
             {panel === 'tel' && <div className="phone-list">{phones}</div>}
           </div>
           <span className="hours">{company.hours}</span>
-          <button className="callback flex items-center justify-center gap-2" onClick={callback}>
+          <RippleButton className="callback flex items-center justify-center gap-2" onClick={callback}>
             <Phone size={15} />
             {actions.callback}
-          </button>
+          </RippleButton>
           <button
             className="menu-toggle"
             onClick={() => setPanel(panel === 'nav' ? null : 'nav')}
@@ -142,12 +142,12 @@ function Showcase() {
           <div style={{ width: (100 * (index + 1)) / n + '%' }} />
         </div>
         <span className="muted">{serial(n)}</span>
-        <button aria-label={hero.previous} onClick={() => change(-1)}>
+        <RippleButton aria-label={hero.previous} onClick={() => change(-1)}>
           <ArrowLeft size={20} />
-        </button>
-        <button aria-label={hero.next} onClick={() => change(1)}>
+        </RippleButton>
+        <RippleButton aria-label={hero.next} onClick={() => change(1)}>
           <ArrowRight size={20} />
-        </button>
+        </RippleButton>
       </div>
     </div>
   )
