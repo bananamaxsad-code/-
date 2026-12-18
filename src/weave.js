@@ -13,7 +13,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { bendWeight, edgePath, heroPaths } from './threadMotion'
+import { edgePath, heroPaths, trailSegments } from './threadMotion'
 
 // Каждое кольцо трубы следует за осью нити. Разворачиваем его поперёк
 // касательной, чтобы нить не сплющивалась даже при резком изгибе.
@@ -29,7 +29,10 @@ void main() {
   vec4 center = texelFetch(line,ivec2(i,0),0);
   vec3 prev = texelFetch(line,ivec2(max(0,i-1),0),0).xyz;
   vec3 next = texelFetch(line,ivec2(min(i+1,last),0),0).xyz;
-  vec3 axis = normalize(next-prev);
+  vec3 tangent = next-prev;
+  if (length(tangent.xy) < .001) tangent = next-center.xyz;
+  if (length(tangent.xy) < .001) tangent = center.xyz-prev;
+  vec3 axis = normalize(tangent);
   vec3 across = normalize(vec3(axis.y,-axis.x,0.));
   float angle = uv.y*6.2831853;
   side = across*sin(angle)+cross(across,axis)*cos(angle);
@@ -43,7 +46,7 @@ void main() {
 
 const fragmentShader = `
 uniform vec2 bands[3];
-uniform float page, secondary, width;
+uniform float page, secondary, width, tracking;
 varying vec2 textile;
 varying vec3 side;
 varying vec2 screenPoint;
@@ -75,11 +78,11 @@ void main() {
   vec3 lit=vec3(.012)+light*vec3(.94,.968,1.);
   float margin=min(screenPoint.x,width-screenPoint.x);
   float alpha=mix(.92,.17,smoothstep(16.,85.,margin));
-  alpha=mix(alpha*page, .94-.16*secondary,dark);
+  alpha=mix(max(alpha*page, .36*tracking), .94-.16*secondary,dark);
   gl_FragColor=vec4(mix(charcoal,lit,dark),alpha);
 }`
 
-const rings = 384
+const rings = trailSegments
 
 function createStrand(path, secondary, box, uniforms) {
   const { width, height } = box
@@ -100,6 +103,7 @@ function createStrand(path, secondary, box, uniforms) {
       line: { value: texture },
       secondary: { value: secondary },
       radius: { value: radius },
+      tracking: { value: 0 },
     },
     vertexShader,
     fragmentShader,
@@ -109,9 +113,17 @@ function createStrand(path, secondary, box, uniforms) {
   const mesh = new Mesh(new TubeGeometry(curve, rings, radius, 24, false), material)
   mesh.frustumCulled = false
 
-  function update(shift, page, pointer) {
+  function update(shift, page, trail) {
+    const following = !secondary && trail
     material.uniforms.radius.value = radius * (1 - 0.32 * page)
+    material.uniforms.tracking.value = following ? 1 : 0
     for (let i = 0; i <= rings; i++) {
+      if (following) {
+        line[4 * i] = trail[2 * i]
+        line[4 * i + 1] = trail[2 * i + 1]
+        line[4 * i + 2] = 0
+        continue
+      }
       const t = i / rings
       const base = rest[i],
         side = edge[i]
@@ -120,13 +132,6 @@ function createStrand(path, secondary, box, uniforms) {
         width * 0.043 * page * Math.sin(shift * 0.003 + secondary * 3 + t * 4)
       line[4 * i + 1] = MathUtils.lerp(base.y - shift, side.y, page)
       line[4 * i + 2] = base.z * (1 - page)
-      if (!secondary && pointer) {
-        const dx = pointer.x - line[4 * i]
-        const dy = pointer.y - line[4 * i + 1]
-        const weight = bendWeight(dx, dy)
-        line[4 * i] += dx * weight
-        line[4 * i + 1] += dy * weight
-      }
     }
     // Частота скрутки зависит от длины дуги, а не от числа сегментов.
     for (let j = 4; j < line.length; j += 4) {
@@ -168,13 +173,13 @@ export function weave(canvas, context) {
     strands.forEach((strand) => scene.add(strand.mesh))
   }
 
-  function draw(shift, page, regions, pointer) {
+  function draw(shift, page, regions, trail) {
     regions.forEach((region, index) => {
       const box = region.getBoundingClientRect()
       uniforms.bands.value[index].set(box.top, box.bottom)
     })
     uniforms.page.value = page
-    for (const strand of strands) strand.update(shift, page, pointer)
+    for (const strand of strands) strand.update(shift, page, trail)
     renderer.render(scene, camera)
   }
 

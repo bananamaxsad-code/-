@@ -7,7 +7,7 @@ import express from 'express'
 import { siteConfig as site } from '../src/data/siteConfig.js'
 import { calculate, getProduct, makeCsv, summary } from '../src/domain.js'
 import { createLeads } from '../server/leads.js'
-import { bendWeight } from '../src/threadMotion.js'
+import { createPointerTrail } from '../src/threadMotion.js'
 
 test('Уникальные артикулы, прайс и доступность файлов', async () => {
   const { products, catalog, masks, documents } = site
@@ -30,11 +30,24 @@ test('Уникальные артикулы, прайс и доступност�
     if (url.startsWith('/')) await access('public' + url)
   }
 })
-test('Нить слегка изгибается только рядом с курсором', () => {
-  assert.ok(bendWeight(0, 0) > bendWeight(90, 0))
-  assert.equal(bendWeight(90, 0), bendWeight(-90, 0))
-  assert.equal(bendWeight(180, 0), 0)
-  assert.equal(bendWeight(200, 200), 0)
+test('Нить повторяет путь курсора, скругляет угол и обрезает хвост по длине', () => {
+  const trail = createPointerTrail()
+  const length = 160
+  trail.add(0, 0, length)
+  assert.equal(trail.sample(length), null)
+  trail.add(100, 0, length)
+  trail.add(100, 100, length)
+  trail.add(100, 105, length)
+
+  const samples = trail.sample(length)
+  assert.deepEqual([...samples.slice(0, 2)], [45, 0])
+  assert.deepEqual([...samples.slice(-2)], [100, 105])
+  assert.ok(samples.some((x, i) => i % 2 === 0 && x > 60 && x < 100 && samples[i + 1] > 0))
+  const resting = samples.slice()
+  assert.deepEqual(trail.sample(length), resting)
+
+  trail.clear()
+  assert.equal(trail.sample(length), null)
 })
 test('Расчёт объёма округляет упаковки вверх и меняет скидку на пороге', () => {
   const order = { ...site.calculator.defaults, quantity: 10000 }

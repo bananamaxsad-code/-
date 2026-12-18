@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { bendWeight, edgePath, heroPaths, watchThreads } from '../threadMotion'
+import { edgePath, heroPaths, watchThreads } from '../threadMotion'
 
 // Облегчённая версия тех же траекторий для устройств без WebGL.
 function samplePath(points, segments) {
@@ -53,11 +53,11 @@ function simpleThread(canvas) {
     }))
   }
 
-  function draw(shift, page, regions, pointer) {
+  function inks(page, regions, tracking = false) {
     const base = ctx.createLinearGradient(0, 0, 0, height)
     const highlight = ctx.createLinearGradient(0, 0, 0, height)
-    const lightBase = 'rgba(24,24,24,' + page * 0.32 + ')'
-    const lightHighlight = 'rgba(120,120,125,' + page * 0.22 + ')'
+    const lightBase = 'rgba(24,24,24,' + (tracking ? 0.36 : page * 0.32) + ')'
+    const lightHighlight = 'rgba(120,120,125,' + (tracking ? 0.24 : page * 0.22) + ')'
     let end = 0
     if (!regions) {
       base.addColorStop(0, '#28282b')
@@ -81,30 +81,30 @@ function simpleThread(canvas) {
         }
       }
     }
+    return [base, highlight]
+  }
+
+  function draw(shift, page, regions, trail) {
+    const palette = inks(page, regions)
     ctx.clearRect(0, 0, width, height)
     ctx.lineJoin = 'round'
     for (const [index, { rest, edge, thickness }] of strands.entries()) {
       const stroke = thickness * (1 - 0.32 * page)
-      for (let i = 0; i <= segments; i++) {
-        const [rx, ry] = rest[i]
-        const [ex, ey] = edge[i]
-        let x =
-          rx * (1 - page) +
-          (ex + width * 0.043 * Math.sin(shift * 0.003 + index * 3 + (i / segments) * 4)) * page
-        let y = (ry - shift) * (1 - page) + ey * page
-        if (!index && pointer) {
-          const dx = pointer.x - x
-          const dy = pointer.y - y
-          const weight = bendWeight(dx, dy)
-          x += dx * weight
-          y += dy * weight
+      const following = !index && trail
+      if (!following) {
+        for (let i = 0; i <= segments; i++) {
+          const [rx, ry] = rest[i]
+          const [ex, ey] = edge[i]
+          line[2 * i] =
+            rx * (1 - page) +
+            (ex + width * 0.043 * Math.sin(shift * 0.003 + index * 3 + (i / segments) * 4)) * page
+          line[2 * i + 1] = (ry - shift) * (1 - page) + ey * page
         }
-        line[2 * i] = x
-        line[2 * i + 1] = y
       }
-
+      const path = following || line
+      const [base, highlight] = following ? inks(page, regions, true) : palette
       ctx.beginPath()
-      for (let i = 0; i <= segments; i++) ctx.lineTo(line[2 * i], line[2 * i + 1])
+      for (let i = 0; i < path.length; i += 2) ctx.lineTo(path[i], path[i + 1])
       ctx.lineWidth = stroke
       ctx.setLineDash([])
       ctx.strokeStyle = base
