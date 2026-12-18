@@ -1,94 +1,59 @@
 import { useEffect, useRef } from 'react'
-import { followPointer, curlThread } from '../threadMotion'
+import { trackThread } from '../threadMotion'
 
-// На телефоне перерисовываем только квадрат вокруг пальца, пока видна нить.
+// Цвет меняется на границе секций. Вся нить рисуется одной кривой в три прохода.
 function simpleThread(canvas) {
   const ctx = canvas.getContext('2d')
   const segments = 96
-  const line = new Float32Array((segments + 1) * 4)
-  const regions = [...document.querySelectorAll('[data-dark]')]
-  let frame, length, radius, half, ratio
-  const pointer = followPointer(schedule)
-
-  function measure() {
-    length = Math.min(260, Math.max(135, innerWidth * 0.39))
-    radius = innerWidth < 768 ? 3.5 : 5
-    half = Math.ceil(length * 1.1 + radius)
-    ratio = Math.min(1.6, devicePixelRatio)
-    canvas.width = canvas.height = Math.ceil(half * 2 * ratio)
-    canvas.style.width = canvas.style.height = half * 2 + 'px'
-    schedule()
+  let width, height, thickness
+  function resize(w, h) {
+    width = w
+    height = h
+    thickness = w < 768 ? 4.5 : 7
+    const ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(760000 / (w * h)))
+    canvas.width = Math.round(w * ratio)
+    canvas.height = Math.round(h * ratio)
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0)
   }
 
-  function draw(now) {
-    frame = null
-    const trail = pointer.update(now)
-    if (!trail || document.body.classList.contains('entering')) {
-      canvas.hidden = true
-      return
+  function draw(line, regions, scroll, active) {
+    const ink = ctx.createLinearGradient(0, 0, 0, height)
+    let end = 0
+    for (const section of regions) {
+      const { top, bottom } = section.getBoundingClientRect()
+      if (bottom <= end || top >= height) continue
+      const from = Math.max(end, top) / height
+      end = Math.min(height, bottom)
+      ink.addColorStop(from, '#10101099')
+      ink.addColorStop(from, '#28282b')
+      ink.addColorStop(end / height, '#28282b')
+      ink.addColorStop(end / height, '#10101099')
     }
-    canvas.hidden = false
-    const { x, y, strength } = trail
-    canvas.style.transform = `translate3d(${x - half}px, ${y - half}px, 0)`
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
-    ctx.clearRect(0, 0, half * 2, half * 2)
-    ctx.translate(half - x, half - y)
-    curlThread(line, trail, length)
-    const dark = regions.some((region) => {
-      const top = region.offsetTop - scrollY
-      return top <= y && y <= top + region.offsetHeight
-    })
-    ctx.lineCap = 'round'
-    ctx.strokeStyle = dark ? '#262729' : '#171718'
-    // Рисуем от свободного конца к курсору, сохраняя нахлёст на петле.
-    for (let i = segments; i > 0; i--) {
-      const j = i * 4
-      const t = i / segments
-      const width = radius * Math.min(1, 0.12 + t * 8) * Math.min(1, (1 - t) * 2)
-      if (!width) continue
-      ctx.globalAlpha = strength * Math.min(1, (1 - t) * 4) * 0.86
-      ctx.lineWidth = width * 2
-      ctx.beginPath()
-      ctx.moveTo(line[j], line[j + 1])
-      ctx.lineTo(line[j - 4], line[j - 3])
-      ctx.stroke()
-    }
-
-    // Косые блики повторяют шаг скрутки объёмной нити.
-    ctx.strokeStyle = dark ? '#bcbcc1' : '#828286'
-    const spacing = Math.max(2, Math.round((3.9 * radius * segments) / line.at(-1)))
-    for (let i = spacing; i < segments - 1; i += spacing) {
-      const j = i * 4
-      const t = i / segments
-      const width = radius * Math.min(1, 0.12 + t * 8) * Math.min(1, (1 - t) * 2)
-      const dx = line[j + 4] - line[j - 4]
-      const dy = line[j + 5] - line[j - 3]
-      const size = width / (Math.hypot(dx, dy) || 1)
-      ctx.globalAlpha = strength * (1 - t) * 0.6
-      ctx.lineWidth = width * 0.55
-      ctx.beginPath()
-      ctx.moveTo(line[j] - size * (dx - dy * 0.57), line[j + 1] - size * (dy + dx * 0.57))
-      ctx.lineTo(line[j] + size * (dx - dy * 0.57), line[j + 1] + size * (dy + dx * 0.57))
-      ctx.stroke()
-    }
+    ctx.clearRect(0, 0, width, height)
+    ctx.beginPath()
+    for (let i = 0; i <= segments; i++) ctx.lineTo(line[i * 4], line[i * 4 + 1])
+    ctx.globalAlpha = active ? 0.86 : 0.55
+    ctx.strokeStyle = ink
+    ctx.lineWidth = thickness
+    ctx.setLineDash([])
+    ctx.stroke()
+    ctx.lineDashOffset = scroll * 0.24
+    ctx.setLineDash([thickness * 0.63, thickness * 0.73])
+    ctx.lineWidth = thickness * 0.78
+    ctx.strokeStyle = '#08080985'
+    ctx.stroke()
+    ctx.lineDashOffset += thickness * 0.18
+    ctx.lineWidth = thickness * 0.56
+    ctx.strokeStyle = '#93939780'
+    ctx.stroke()
   }
-
-  function schedule() {
-    frame ??= requestAnimationFrame(draw)
-  }
-  measure()
-  window.addEventListener('resize', measure)
-  return () => {
-    window.removeEventListener('resize', measure)
-    pointer.dispose()
-    cancelAnimationFrame(frame)
-  }
+  return { segments, resize, draw }
 }
 
 export default function Thread() {
   const ref = useRef(null)
   useEffect(() => {
-    const canvas = ref.current
+    const container = ref.current
     const light = matchMedia('(max-width: 767px), (pointer: coarse)')
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
     let cleanup,
@@ -96,33 +61,28 @@ export default function Thread() {
     async function init() {
       const id = ++version
       cleanup?.()
-      if (reduced.matches) {
-        canvas.replaceChildren()
-        return
-      }
-      let surface = document.createElement('canvas')
-      canvas.replaceChildren(surface)
+      cleanup = undefined
+      container.replaceChildren()
+      if (reduced.matches) return
+      let canvas = document.createElement('canvas')
+      let renderer
       if (!light.matches) {
-        const gl = surface.getContext('webgl2', {
-          alpha: true,
-          antialias: true,
-          powerPreference: 'low-power',
-        })
-        if (gl) {
-          try {
-            const { weave } = await import('../weave')
-            if (id !== version) return
-            cleanup = weave(surface, gl)
-            return
-          } catch {
-            if (id !== version) return
-            // Сбой загрузки графического модуля не должен мешать работе сайта.
-            surface = document.createElement('canvas')
-            canvas.replaceChildren(surface)
-          }
+        try {
+          const { weave } = await import('../weave')
+          if (id !== version) return
+          const gl = canvas.getContext('webgl2', {
+            alpha: true,
+            antialias: true,
+            powerPreference: 'low-power',
+          })
+          if (gl) renderer = weave(canvas, gl)
+        } catch {
+          if (id !== version) return
+          canvas = document.createElement('canvas')
         }
       }
-      cleanup = simpleThread(surface)
+      container.append(canvas)
+      cleanup = trackThread(container, renderer ?? simpleThread(canvas))
     }
     init()
     light.addEventListener('change', init)

@@ -78,7 +78,7 @@ function buildRibbon(stream, width, height, ratio, mobile) {
   if (box.top >= height || !box.width) return
   const texture = captureTarget(element, box, ratio)
   const unit = Math.min(height * 0.284, width * 0.351)
-  const count = Math.ceil(Math.max(box.width, unit * 1.6) / (mobile ? 3.5 : 3))
+  const count = 3 * Math.ceil(Math.max(box.width, unit * 1.6) / (mobile ? 10.5 : 9))
   const columns = Array.from({ length: count + 1 }, (_, index) => {
     const u = index / count
     const angle = (u - 0.5) * 2.45
@@ -104,7 +104,7 @@ function buildRibbon(stream, width, height, ratio, mobile) {
 
 function paintRibbon(ctx, ribbon, time) {
   const { columns, box, unit, start } = ribbon
-  const progress = (time - start) / 0.51
+  const progress = (time - start) / 0.49
   if (progress <= 0) return
   const texture = (ribbon.texture ??= captureTarget(ribbon.element, box, ribbon.ratio))
   if (progress >= 1) {
@@ -113,16 +113,18 @@ function paintRibbon(ctx, ribbon, time) {
   }
 
   const centerY = box.y + box.height * 0.5
-  const travel = smooth(progress / 0.92)
+  const travel = smooth(progress / 0.96)
   for (const point of columns) {
     const t = smooth((progress - point.delay) / 0.84)
     const arc = 4 * t * (1 - t)
     point.x = point.fromX + (point.toX - point.fromX) * travel
     point.y = point.fromY + (centerY - point.fromY) * t + arc * point.bend
-    point.height = 1 + (box.height - 1) * smooth((t - 0.23) / 0.77)
+    point.height = 1 + (box.height - 1) * smooth((t - 0.16) / 0.84)
   }
   if (texture) {
-    ctx.globalAlpha = smooth((progress - 0.25) / 0.29)
+    ctx.globalAlpha = smooth((progress - 0.23) / 0.33)
+    // Убираем нахлёст полос до смены на цельную текстуру, чтобы буквы не дёргались.
+    const overlap = 0.55 * (1 - smooth((progress - 0.72) / 0.27))
     for (let i = 0; i < columns.length - 1; i++) {
       const col = columns[i]
       const next = columns[i + 1]
@@ -136,22 +138,33 @@ function paintRibbon(ctx, ribbon, time) {
         texture.height,
         col.x,
         top,
-        next.x - col.x + 0.55,
+        next.x - col.x + overlap,
         h,
       )
     }
   }
 
   // Длинные блики расплетаются веером вдоль той же кривой, что и будущие элементы.
-  const light = smooth(progress / 0.18) * (1 - smooth((progress - 0.45) / 0.38))
+  const light = smooth(progress / 0.19) * (1 - smooth((progress - 0.41) / 0.37))
   const spread = unit * (0.008 + 0.049 * Math.sin(progress * Math.PI))
-  ctx.strokeStyle = '#fffaf1'
+  const highlight = ctx.createLinearGradient(columns[0].x, 0, columns.at(-1).x, 0)
+  highlight.addColorStop(0, 'transparent')
+  highlight.addColorStop(0.13, '#d6d5d4')
+  highlight.addColorStop(0.5, '#fffaf1')
+  highlight.addColorStop(0.87, '#d6d5d4')
+  highlight.addColorStop(1, 'transparent')
+  ctx.strokeStyle = highlight
   for (let lane = -2; lane <= 2; lane++) {
     ctx.beginPath()
     for (let i = 0; i < columns.length; i += 3) {
       const point = columns[i]
       const y = point.y + lane * spread * (0.46 + 0.36 * Math.sin(point.u * 6 + progress * 4))
       ctx.lineTo(point.x, y)
+    }
+    if (lane === 0) {
+      ctx.lineWidth = Math.min(9, unit * 0.045)
+      ctx.globalAlpha = light * 0.11
+      ctx.stroke()
     }
     ctx.lineWidth = lane === 0 ? 1.45 : 0.75
     ctx.globalAlpha = light * (lane === 0 ? 0.95 : 0.38)

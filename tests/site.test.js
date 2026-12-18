@@ -7,7 +7,7 @@ import express from 'express'
 import { siteConfig as site } from '../src/data/siteConfig.js'
 import { calculate, getProduct, makeCsv, summary } from '../src/domain.js'
 import { createLeads } from '../server/leads.js'
-import { curlThread } from '../src/threadMotion.js'
+import { traceThread } from '../src/threadMotion.js'
 
 test('Уникальные артикулы, прайс и доступность файлов', async () => {
   const { products, catalog, masks, documents } = site
@@ -27,29 +27,28 @@ test('Уникальные артикулы, прайс и доступност�
     if (url.startsWith('/')) await access('public' + url)
   }
 })
-test('Нить начинается у курсора, имеет конечную длину и завивается при прокрутке', () => {
-  for (const segments of [96, 168]) {
+test('Нить соединяет верх экрана с курсором без петель и сохраняет концы при прокрутке', () => {
+  for (const segments of [96, 320]) {
     const line = new Float32Array((segments + 1) * 4)
-    const trail = {
-      x: 840,
-      y: 430,
-      phase: 0,
-      speed: 0.4,
-      strength: 1,
-      directions: new Float32Array(16),
+    const anchor = 750
+    for (const [x, y] of [
+      [0, 0],
+      [750, 0],
+      [1340, 35],
+      [12, 810],
+      [920, 777],
+    ]) {
+      for (const scroll of [0, 300, 1480, 4700]) {
+        traceThread(line, { x, y, anchor, header: 82, scroll, drift: 12, amplitude: 38 })
+        assert.deepEqual([...line.slice(0, 2)], [anchor, -6])
+        assert.deepEqual([...line.slice(-4, -2)], [x, y])
+        assert.ok(line.every(Number.isFinite))
+        for (let j = 4; j < line.length; j += 4) {
+          assert.ok(line[j + 1] > line[j - 3])
+          assert.ok(line[j + 3] > line[j - 1])
+        }
+      }
     }
-    curlThread(line, trail, 250)
-    assert.deepEqual([...line.slice(0, 2)], [trail.x, trail.y])
-    assert.ok(line.every(Number.isFinite))
-    assert.ok(line.at(-1) > 160 && line.at(-1) < 280)
-    const end = line.slice(-4, -2)
-    trail.phase += 1
-    curlThread(line, trail, 250)
-    assert.deepEqual([...line.slice(0, 2)], [trail.x, trail.y])
-    assert.notDeepEqual(line.slice(-4, -2), end)
-    trail.strength = 0
-    curlThread(line, trail, 250)
-    assert.equal(line.at(-1), 0)
   }
 })
 test('Расчёт объёма округляет упаковки вверх и меняет скидку на пороге', () => {

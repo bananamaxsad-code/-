@@ -12,17 +12,15 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { followPointer, curlThread } from './threadMotion'
 
 // Каждое кольцо трубы следует за осью нити. Разворачиваем его поперёк
 // касательной, чтобы нить не сплющивалась даже при резком изгибе.
 const vertexShader = `
 uniform sampler2D line;
-uniform float radius;
+uniform float radius, feed;
 varying vec2 textile;
 varying vec3 side;
 varying vec2 screenPoint;
-varying float progress;
 void main() {
   int last = textureSize(line,0).x - 1;
   int i = int(uv.x*float(last)+.5);
@@ -33,23 +31,21 @@ void main() {
   vec3 across = normalize(vec3(axis.y,-axis.x,0.));
   float angle = uv.y*6.2831853;
   side = across*sin(angle)+cross(across,axis)*cos(angle);
-  textile = vec2(center.w/radius,angle);
+  textile = vec2((center.w + feed)/radius,angle);
   float twist = textile.x*1.62+angle*3.;
   float relief = .96+.079*cos(twist)-.021*cos(2.*twist);
-  progress = uv.x;
-  float taper = (.13+.87*smoothstep(0.,.11,progress))*(1.-.94*smoothstep(.48,1.,progress));
+  float taper = 1.-.55*smoothstep(.96,1.,uv.x);
   vec3 p = center.xyz + radius*relief*side*taper;
   screenPoint=p.xy;
   gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`
 
 const fragmentShader = `
-uniform vec2 bands[3];
+uniform vec2 bands[4];
 uniform float strength;
 varying vec2 textile;
 varying vec3 side;
 varying vec2 screenPoint;
-varying float progress;
 float hash(vec2 p) {
   vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
   q+=dot(q,q.yzx+33.33);
@@ -57,7 +53,7 @@ float hash(vec2 p) {
 }
 void main() {
   float dark=0.;
-  for(int i=0;i<3;i++) {
+  for(int i=0;i<4;i++) {
     dark=max(dark,step(bands[i].x,screenPoint.y)*step(screenPoint.y,bands[i].y));
   }
   float along=textile.x;
@@ -76,25 +72,25 @@ void main() {
   float light=(.067+.22*diffuse+.21*silk+.55*edge)*(1.-.68*seam)*grain*(.72+fluff*.6);
   vec3 charcoal=vec3(.035+light*.59);
   vec3 lit=vec3(.052)+light*vec3(1.33,1.36,1.4);
-  float alpha = strength * (1.-smoothstep(.72,1.,progress));
-  gl_FragColor=vec4(mix(charcoal,lit,dark), alpha*mix(.75,.95,dark));
+  float alpha = mix(.48,.88,dark) * strength;
+  gl_FragColor=vec4(mix(charcoal,lit,dark),alpha);
 }`
 
-const rings = 168
+const rings = 320
 
 export function weave(canvas, context) {
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true })
   const scene = new Scene()
   const camera = new OrthographicCamera(0, 1, 0, 1, 0.1, 2000)
   camera.position.z = 700
-  const regions = [...document.querySelectorAll('[data-dark]')]
   const line = new Float32Array((rings + 1) * 4)
   const texture = new DataTexture(line, rings + 1, 1, RGBAFormat, FloatType)
   const uniforms = {
     line: { value: texture },
     radius: { value: 6 },
     strength: { value: 0 },
-    bands: { value: regions.map(() => new Vector2()) },
+    feed: { value: 0 },
+    bands: { value: Array.from({ length: 4 }, () => new Vector2()) },
   }
   // Меняется ось трубки в текстуре, сама сетка создаётся один раз.
   const axis = new CatmullRomCurve3([new Vector3(), new Vector3(1, 0, 0), new Vector3(2, 0, 0)])
@@ -103,48 +99,33 @@ export function weave(canvas, context) {
   const mesh = new Mesh(geometry, material)
   mesh.frustumCulled = false
   scene.add(mesh)
-  let frame, length
-  const pointer = followPointer(schedule)
 
-  function measure() {
+  function resize(width, height) {
     renderer.setPixelRatio(Math.min(1.5, devicePixelRatio))
-    camera.right = canvas.clientWidth
-    camera.bottom = canvas.clientHeight
+    camera.right = width
+    camera.bottom = height
     camera.updateProjectionMatrix()
-    renderer.setSize(camera.right, camera.bottom, false)
-    uniforms.radius.value = Math.min(7.5, Math.max(5, camera.right * 0.0048))
-    length = Math.min(410, camera.right * 0.3)
-    schedule()
+    renderer.setSize(width, height, false)
+    uniforms.radius.value = Math.min(5, Math.max(3.2, width * 0.0031))
   }
-  function schedule() {
-    frame ??= requestAnimationFrame(paint)
-  }
-  function paint(now) {
-    frame = null
-    const trail = pointer.update(now)
-    if (!trail) {
-      renderer.clear()
-      return
-    }
-    if (document.body.classList.contains('entering')) return
+
+  function draw(points, regions, scroll, active) {
     regions.forEach((section, index) => {
-      const top = section.offsetTop - scrollY
-      uniforms.bands.value[index].set(top, top + section.offsetHeight)
+      const bounds = section.getBoundingClientRect()
+      uniforms.bands.value[index].set(bounds.top, bounds.bottom)
     })
-    curlThread(line, trail, length)
+    line.set(points)
     texture.needsUpdate = true
-    uniforms.strength.value = trail.strength
+    uniforms.strength.value = active ? 1 : 0.68
+    uniforms.feed.value = scroll * 0.24
     renderer.render(scene, camera)
   }
-  const observer = new ResizeObserver(measure)
-  observer.observe(canvas)
-  return () => {
-    observer.disconnect()
-    pointer.dispose()
-    cancelAnimationFrame(frame)
+
+  function dispose() {
     geometry.dispose()
     texture.dispose()
     material.dispose()
     renderer.dispose()
   }
+  return { segments: rings, resize, draw, dispose }
 }
