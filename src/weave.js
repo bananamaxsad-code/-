@@ -68,12 +68,10 @@ void main() {
   vec3 key=normalize(vec3(-.28,-.83,.57));
   float diffuse=max(0.,dot(N,key));
   float silk=pow(max(0.,dot(N,normalize(vec3(.27,-.58,.8)))),14.);
-  float edge=pow(1.-abs(N.z),2.)*(.43+.57*diffuse);
-  float light=(.067+.22*diffuse+.21*silk+.55*edge)*(1.-.68*seam)*grain*(.72+fluff*.6);
-  vec3 charcoal=vec3(.035+light*.59);
-  vec3 lit=vec3(.052)+light*vec3(1.33,1.36,1.4);
-  float alpha = mix(.48,.88,dark) * strength;
-  gl_FragColor=vec4(mix(charcoal,lit,dark),alpha);
+  float fiber = clamp(.46 + .67*diffuse + .28*silk - .16*seam + .035*(fluff-.5), .3, 1.);
+  float rim = smoothstep(.52,.96,abs(side.z));
+  vec3 white = mix(vec3(mix(.48,.63,dark)), vec3(.9,.9,.88), rim);
+  gl_FragColor=vec4(white * (.68 + .38*fiber) * grain, strength*.96);
 }`
 
 const rings = 320
@@ -106,7 +104,7 @@ export function weave(canvas, context) {
     camera.bottom = height
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
-    uniforms.radius.value = Math.min(5, Math.max(3.2, width * 0.0031))
+    uniforms.radius.value = Math.min(7.5, Math.max(4.8, width * 0.0046))
   }
 
   function draw(points, regions, scroll, active) {
@@ -116,7 +114,7 @@ export function weave(canvas, context) {
     })
     line.set(points)
     texture.needsUpdate = true
-    uniforms.strength.value = active ? 1 : 0.68
+    uniforms.strength.value = active ? 1 : 0.83
     uniforms.feed.value = scroll * 0.24
     renderer.render(scene, camera)
   }

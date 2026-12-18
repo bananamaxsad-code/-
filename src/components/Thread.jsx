@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { trackThread } from '../threadMotion'
 
-// Цвет меняется на границе секций. Вся нить рисуется одной кривой в три прохода.
+// Светло-серая кромка отделяет белые волокна от светлого фона.
 function simpleThread(canvas) {
   const ctx = canvas.getContext('2d')
   const segments = 96
@@ -9,7 +9,7 @@ function simpleThread(canvas) {
   function resize(w, h) {
     width = w
     height = h
-    thickness = w < 768 ? 4.5 : 7
+    thickness = w < 768 ? 7 : 10
     const ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(760000 / (w * h)))
     canvas.width = Math.round(w * ratio)
     canvas.height = Math.round(h * ratio)
@@ -24,27 +24,30 @@ function simpleThread(canvas) {
       if (bottom <= end || top >= height) continue
       const from = Math.max(end, top) / height
       end = Math.min(height, bottom)
-      ink.addColorStop(from, '#10101099')
-      ink.addColorStop(from, '#28282b')
-      ink.addColorStop(end / height, '#28282b')
-      ink.addColorStop(end / height, '#10101099')
+      ink.addColorStop(from, '#8b8b8b')
+      ink.addColorStop(from, '#c2c2c2')
+      ink.addColorStop(end / height, '#c2c2c2')
+      ink.addColorStop(end / height, '#8b8b8b')
     }
     ctx.clearRect(0, 0, width, height)
     ctx.beginPath()
     for (let i = 0; i <= segments; i++) ctx.lineTo(line[i * 4], line[i * 4 + 1])
-    ctx.globalAlpha = active ? 0.86 : 0.55
+    ctx.globalAlpha = active ? 0.96 : 0.82
     ctx.strokeStyle = ink
     ctx.lineWidth = thickness
     ctx.setLineDash([])
     ctx.stroke()
+    ctx.lineWidth = thickness * 0.76
+    ctx.strokeStyle = '#f5f4f0'
+    ctx.stroke()
     ctx.lineDashOffset = scroll * 0.24
     ctx.setLineDash([thickness * 0.63, thickness * 0.73])
     ctx.lineWidth = thickness * 0.78
-    ctx.strokeStyle = '#08080985'
+    ctx.strokeStyle = '#b8b8b5'
     ctx.stroke()
     ctx.lineDashOffset += thickness * 0.18
     ctx.lineWidth = thickness * 0.56
-    ctx.strokeStyle = '#93939780'
+    ctx.strokeStyle = '#ffffff'
     ctx.stroke()
   }
   return { segments, resize, draw }
