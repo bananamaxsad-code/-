@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => {
           const escape = (s) =>
             s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
           return html
+            .replace('__ENTRANCE__', escape(siteConfig.entrance.poster))
+            .replace('__PORTRAIT__', escape(siteConfig.entrance.portraitPoster))
             .replace('__TITLE__', escape(siteConfig.seo.title))
             .replace('__DESCRIPTION__', escape(siteConfig.seo.description))
         },

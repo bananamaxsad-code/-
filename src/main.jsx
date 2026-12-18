@@ -9,6 +9,7 @@ import { Header, Intro } from './components/Intro'
 import { Catalog, Calculator } from './components/Catalog'
 import { FactoryInfo, Contacts, Documents, Footer } from './components/Company'
 import { LeadDialog, Legal, Cookies } from './components/Dialogs'
+import { Entrance } from './components/Entrance'
 
 const Thread = lazy(() => import('./components/Thread'))
 const key = siteConfig.cookies.key
@@ -44,6 +45,7 @@ function App() {
   }
   return (
     <MotionConfig reducedMotion="user">
+      <Entrance />
       <div id="home" />
       <Header open={open} />
       <Suspense fallback={null}>

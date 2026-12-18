@@ -246,7 +246,7 @@
   color: #62625f;
 }
 .estimate {
-  background: #0b0b0b;
+  background: linear-gradient(125deg, #151515, #060606 80%);
   color: var(--paper);
 }
 .estimate .flex {

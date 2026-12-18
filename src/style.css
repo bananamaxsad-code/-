@@ -1,6 +1,7 @@
 @import 'tailwindcss' source('./');
 @import './sections.css';
 @import './dialogs.css';
+@import './entrance.css';
 
 :root {
   --paper: #e4e4e1;
@@ -254,7 +255,7 @@ footer button:hover {
 }
 .hero {
   overflow: hidden;
-  background: #000;
+  background: radial-gradient(ellipse 32% 65% at 73% 48%, #141414, #060606 65%, #000);
 }
 .hero-layout {
   display: grid;
@@ -399,7 +400,7 @@ h1 span {
 }
 .stats {
   border-bottom: 1px solid var(--line);
-  background: #dcdcd8;
+  background: linear-gradient(110deg, #e1e1de, #d9d9d5 72%, #dededb);
   padding: clamp(35px, 3vw, 60px) 0;
 }
 .stat {

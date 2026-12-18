@@ -220,6 +220,7 @@ export const siteConfig = {
     ['contacts', 'Контакты'],
   ],
   actions: {
+    skip: 'Пропустить',
     callback: 'Заказать звонок',
     quote: 'Получить КП за 5 минут',
     price: 'Скачать прайс-лист',
@@ -233,6 +234,12 @@ export const siteConfig = {
     send: 'Отправить заявку',
     remove: 'Убрать из запроса',
     openQuote: 'Запросить КП',
+  },
+  // Длительность заставки в миллисекундах и первый кадр для устройств без WebGL.
+  entrance: {
+    duration: 2450,
+    poster: '/images/black-hole.webp',
+    portraitPoster: '/images/black-hole-portrait.webp',
   },
   hero: {
     label: 'Собственное производство в Иваново',

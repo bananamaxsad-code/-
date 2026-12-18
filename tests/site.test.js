@@ -7,6 +7,7 @@ import express from 'express'
 import { siteConfig as site } from '../src/data/siteConfig.js'
 import { calculate, getProduct, makeCsv, summary } from '../src/domain.js'
 import { createLeads } from '../server/leads.js'
+import { pullStrand } from '../src/threadMotion.js'
 
 test('Уникальные артикулы, прайс и доступность файлов', async () => {
   const { products, catalog, masks, documents } = site
@@ -18,10 +19,27 @@ test('Уникальные артикулы, прайс и доступност�
     catalog.imageUrl,
     catalog.dotUrl,
     site.quality.image,
+    site.entrance.poster,
+    site.entrance.portraitPoster,
     documents.declaration.fileUrl,
     documents.certificate.fileUrl,
   ]) {
     if (url.startsWith('/')) await access('public' + url)
+  }
+})
+test('Нить проходит через курсор, сохраняя концы на месте', () => {
+  for (const rings of [128, 384]) {
+    const line = new Float32Array((rings + 1) * 4)
+    for (let i = 0; i <= rings; i++) line[i * 4] = (i * 1440) / rings
+    const pin = { x: 850, y: 590, strength: 1 }
+    const along = 0.41
+    pullStrand(line, pin, along)
+    const i = Math.floor(rings * along) * 4
+    const t = (rings * along) % 1
+    const at = (k) => line[i + k] * (1 - t) + line[i + k + 4] * t
+    assert.ok(Math.hypot(at(0) - pin.x, at(1) - pin.y) < 1)
+    assert.deepEqual([...line.slice(0, 2)], [0, 0])
+    assert.deepEqual([...line.slice(-4, -2)], [1440, 0])
   }
 })
 test('Расчёт объёма округляет упаковки вверх и меняет скидку на пороге', () => {
