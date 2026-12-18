@@ -159,6 +159,7 @@ export function Intro({ open }) {
   return (
     <>
       <section className="hero" data-dark>
+        <canvas className="meadow" aria-hidden="true" />
         <div className="wrap layer hero-layout">
           <div className="hero-copy">
             <Eyebrow>{hero.label}</Eyebrow>

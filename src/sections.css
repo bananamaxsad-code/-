@@ -9,6 +9,8 @@
   margin-bottom: clamp(32px, 3vw, 54px);
 }
 .catalog-header {
+  /* Keep the heading and filters composited as they enter over the moving field. */
+  transform: translateZ(0);
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
